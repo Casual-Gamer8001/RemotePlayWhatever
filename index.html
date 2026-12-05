@@ -46,7 +46,9 @@
     { "@type": "Question", "name": "Do my friends need to own the game?",
       "acceptedAnswer": { "@type": "Answer", "text": "No. With Remote Play Together only the host needs the game. Steam friends join from Steam, and anyone with a guest link joins with the free Steam Link app, even without a Steam account." } },
     { "@type": "Question", "name": "Does it work on the Steam Deck?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Use the Linux AppImage in Desktop Mode, or the Decky plugin in Game Mode (new, not yet tested on a real Steam Deck). Don't add the AppImage to Steam to start it in Game Mode: closing it there can freeze Steam." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Use the Linux AppImage in Desktop Mode, or the Decky plugin in Game Mode (new, tested on one Steam Deck so far). Don't add the AppImage to Steam to start it in Game Mode: closing it there can freeze Steam." } },
+    { "@type": "Question", "name": "Can I share an emulator or a game that isn't in Steam?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Click Play a program that isn't in Steam and pick its program file. Steam starts it like a non-Steam game without adding it to your library, so your guests hear it and see its window while it's in front. You can also add it to Steam yourself with Games > Add a Non-Steam Game to My Library." } },
     { "@type": "Question", "name": "Can I share a Game Pass or Xbox app game?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. Click Share my screen, wait for Ready to share your screen, then start the game the usual way. Guests see your whole screen, but Steam doesn't send them its sound." } },
     { "@type": "Question", "name": "Windows says the publisher is unknown. Is it safe?",
@@ -159,8 +161,8 @@
       </div>
       <div class="card">
         <h3>Steam Deck Game Mode <span class="tag">New</span></h3>
-        <div class="small" data-size-for="RemotePlayWhatever-decky.zip">Decky Loader plugin · not yet tested on a real Steam Deck</div>
-        <div>Invite friends, create guest links with a QR code, and manage guests from the Quick Access Menu, without leaving Game Mode. Install <a href="https://decky.xyz">Decky Loader</a>, turn on its developer mode, and use <b>Install Plugin from URL</b> with the link below.</div>
+        <div class="small" data-size-for="RemotePlayWhatever-decky.zip">Decky Loader plugin · tested on one Steam Deck so far</div>
+        <div>Invite friends, create guest links with a QR code, and manage guests from the Quick Access Menu, without leaving Game Mode. Install <a href="https://decky.xyz">Decky Loader</a>, turn on its developer mode, and use <b>Install Plugin from URL</b> with the link below. If Decky offers to update it to version 1.0.0, don't: that's an unrelated plugin with the same name, and it can stop Decky from loading.</div>
         <a class="btn" href="https://github.com/Casual-Gamer8001/RemotePlayWhatever/releases/latest/download/RemotePlayWhatever-decky.zip">Download the Decky plugin</a>
       </div>
     </div>
@@ -171,7 +173,7 @@
     <h2>How to use</h2>
     <ol class="steps">
       <li>Start Steam and sign in, then open Remote Play Whatever.</li>
-      <li>Start your game <b>through Steam</b>: from your library, or with <b>Play</b> next to it under <i>Recent games</i>. Add a non-Steam game, such as an emulator, to Steam first (<b>Games &gt; Add a Non-Steam Game to My Library</b>). For a game Steam can't start, such as one from the Xbox app, click <b>Share my screen</b>, then start the game the usual way.</li>
+      <li>Start your game <b>through Steam</b>: from your library, or with <b>Play</b> next to it under <i>Recent games</i>. For a game or emulator that isn't in your Steam library, click <b>Play a program that isn't in Steam</b> and pick its program file: Steam starts it without adding it to your library. For a game Steam can't start, such as one from the Xbox app, click <b>Share my screen</b>, then start the game the usual way.</li>
       <li>Click <b>Invite</b> next to a friend, or <b>Create guest link</b> and send the link to anyone. Friends get the invite in their Steam chat. Anyone with a link joins with Steam, or with the free Steam Link app on a phone, tablet, computer or TV. A <b>QR code</b> is there for someone in the room.</li>
       <li>In the guest controls window, choose who can use the keyboard, mouse or a controller, and which player each controller is. Click <b>End session</b> when you're done.</li>
     </ol>
@@ -180,7 +182,8 @@
   <section id="features">
     <h2>What it does</h2>
     <ul class="features">
-      <li><b>Any game</b>Steam games without Remote Play Together, and non-Steam games you've added to Steam. Only the host needs the game.</li>
+      <li><b>Any game</b>Steam games without Remote Play Together, and non-Steam games such as emulators. Only the host needs the game.</li>
+      <li><b>Play a program that isn't in Steam</b>Pick a game's or emulator's program file, and Steam starts it like a non-Steam game, without adding it to your library. Guests hear it, and see only its window while it's in front.</li>
       <li><b>Share my screen</b>For games Steam can't start, such as Xbox app and Game Pass games. Guests see your whole screen, but don't hear it.</li>
       <li><b>Guest links for anyone</b>A link (or QR code) that someone without a Steam account can join with the free Steam Link app. One person per link.</li>
       <li><b>Guest controls</b>Keyboard, mouse and controller switches for every guest, a Remove button, and in-game shortcuts on Windows.</li>
@@ -208,7 +211,11 @@
     </details>
     <details>
       <summary>Does it work on the Steam Deck?</summary>
-      <p>Yes. Use the Linux AppImage in Desktop Mode, or the Decky plugin in Game Mode (new, not yet tested on a real Steam Deck). Don't add the AppImage to Steam to start it in Game Mode: closing it there can freeze Steam.</p>
+      <p>Yes. Use the Linux AppImage in Desktop Mode, or the Decky plugin in Game Mode (new, tested on one Steam Deck so far). Don't add the AppImage to Steam to start it in Game Mode: closing it there can freeze Steam.</p>
+    </details>
+    <details>
+      <summary>Can I share an emulator or a game that isn't in Steam?</summary>
+      <p>Yes. Click <b>Play a program that isn't in Steam</b> and pick its program file. Steam starts it like a non-Steam game without adding it to your library, so your guests hear it and see its window while it's in front. You can also add it to Steam yourself with <b>Games &gt; Add a Non-Steam Game to My Library</b>.</p>
     </details>
     <details>
       <summary>Can I share a Game Pass or Xbox app game?</summary>
