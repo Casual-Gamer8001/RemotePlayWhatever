@@ -726,7 +726,7 @@ export default definePlugin(() => {
     toast(message.title, message.body ?? ""),
   );
   return {
-    name: "Remote Play Whatever",
+    name: "Casual’s Remote Play Whatever",
     titleView: <div className={staticClasses.Title}>Remote Play Whatever</div>,
     content: <Content />,
     icon: <FaUserFriends />,

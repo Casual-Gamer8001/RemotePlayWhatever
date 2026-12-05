@@ -16,7 +16,7 @@ Get the newest version from the [latest release](https://github.com/Casual-Gamer
 |---|---|---|
 | Windows 10 or 11 (64-bit) | `RemotePlayWhatever-win64.zip` | Everything it needs is included. Updates itself. |
 | Steam Deck and other Linux PCs (x86-64) | `RemotePlayWhatever-linux-x86_64.AppImage` | One file. On the Steam Deck: Desktop Mode, or Game Mode with the plugin below. |
-| Steam Deck Game Mode | `RemotePlayWhatever-decky.zip` | A [Decky Loader](https://decky.xyz) plugin: the app in the Quick Access Menu. New: not yet tested on a real Steam Deck. |
+| Steam Deck Game Mode | `RemotePlayWhatever-decky.zip` | A [Decky Loader](https://decky.xyz) plugin: the app in the Quick Access Menu. New: tested on one Steam Deck so far. |
 | macOS 11 or later (Intel or Apple Silicon) | `RemotePlayWhatever-macos.zip` | Experimental: not yet tested with a real Mac. |
 
 ### Windows
@@ -25,15 +25,17 @@ Get the newest version from the [latest release](https://github.com/Casual-Gamer
 3. From then on it keeps itself up to date (see [Updates](#updates)).
 
 ### Steam Deck
-**In Game Mode, with the Decky plugin.** The plugin is new and hasn't been tested on a real Steam Deck yet; please [open an issue](https://github.com/Casual-Gamer8001/RemotePlayWhatever/issues) to say how it goes.
+**In Game Mode, with the Decky plugin.** The plugin is new and has been tested on one Steam Deck so far; please [open an issue](https://github.com/Casual-Gamer8001/RemotePlayWhatever/issues) to say how it goes.
 1. Install [Decky Loader](https://decky.xyz): in Desktop Mode, download its installer and run it, then switch back to Game Mode.
 2. Turn on Decky's developer mode: press **···** (Quick Access), open Decky (the plug icon), select the gear, and under **General** turn on **Developer mode**.
 3. In Decky's settings, open **Developer** and, under **Install Plugin from URL**, enter `https://github.com/Casual-Gamer8001/RemotePlayWhatever/releases/latest/download/RemotePlayWhatever-decky.zip`, then select **Install**. (Or download that file and use **Install Plugin from ZIP File**.)
-4. Press **···** and open **Remote Play Whatever**. The first time, select **Download**: it fetches the app itself (the AppImage) from the latest release. If the AppImage is already in your `Applications`, `Downloads` or `Desktop` folder, the plugin uses that one instead.
+4. Press **···** and open **Casual’s Remote Play Whatever**. The first time, select **Download**: it fetches the app itself (the AppImage) from the latest release. If the AppImage is already in your `Applications`, `Downloads` or `Desktop` folder, the plugin uses that one instead.
 
-Then start your game from your library as usual, press **···**, open **Remote Play Whatever**, and invite a friend or create a guest link there (with a QR code to scan). The plugin runs Remote Play Whatever in the background, not as a game, so Game Mode doesn't freeze when it stops. See the [plugin's own page](decky/README.md) for its settings and how it works.
+Then start your game from your library as usual, press **···**, open **Casual’s Remote Play Whatever**, and invite a friend or create a guest link there (with a QR code to scan). The plugin runs Remote Play Whatever in the background, not as a game, so Game Mode doesn't freeze when it stops. See the [plugin's own page](decky/README.md) for its settings and how it works.
 
 Don't add the AppImage to Steam as a non-Steam game to start it in Game Mode: closing it there can freeze Steam until the Deck restarts ([upstream issue #69](https://github.com/m4dEngi/RemotePlayWhatever/issues/69)). The plugin is there to avoid that.
+
+**If you installed the plugin before version 0.2.0,** it's called **Remote Play Whatever** in Decky's list, and Decky offers an older, unrelated plugin with that name as its update. Don't accept that update, as it can stop Decky from loading: uninstall the old plugin in Decky's settings (**Plugins**), then install this one as in step 3. The [plugin's page](decky/README.md#updating-from-version-010-or-011) says what to do if you already accepted it.
 
 **In Desktop Mode:**
 1. Switch to Desktop Mode: press the Steam button, then **Power > Switch to Desktop**.
@@ -175,7 +177,7 @@ A shortcut is left out if your keyboard layout uses that key combination to type
 Remote Play Whatever has no installer, so there's little to remove:
 - **Windows**: if **Options > Start with Windows** is on, turn it off. Quit the app (**File > Exit**) and delete its folder. To remove its settings too, run `reg delete HKCU\Software\RemotePlayWhatever /f` in a Command Prompt. (If you deleted the folder while Start with Windows was on, `reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v RemotePlayWhatever /f` removes that entry.)
 - **Steam Deck and other Linux PCs**: quit the app and delete the AppImage. Its settings are in the hidden file `~/.RemotePlayWhatever`. If you added the AppImage to Steam, remove it from your library (**Manage > Remove non-Steam game from your library**).
-- **The Decky plugin**: in Decky's settings, under **Plugins**, uninstall **Remote Play Whatever**. The AppImage it downloaded stays in `~/homebrew/data/RemotePlayWhatever` and its settings in `~/homebrew/settings/RemotePlayWhatever`; delete those folders too.
+- **The Decky plugin**: in Decky's settings, under **Plugins**, uninstall **Casual’s Remote Play Whatever** (called **Remote Play Whatever** before version 0.2.0). The AppImage it downloaded stays in `~/homebrew/data/RemotePlayWhatever` and its settings in `~/homebrew/settings/RemotePlayWhatever`; delete those folders too.
 - **macOS**: quit the app and move **Remote Play Whatever** from Applications to the Bin. Its settings are in `~/Library/Preferences/RemotePlayWhatever Preferences`.
 
 ## How it works

@@ -15,9 +15,9 @@ The plugin instead runs Remote Play Whatever in the background, as an ordinary p
 3. In Decky's settings, open **Developer** and do one of these:
    - Under **Install Plugin from URL**, enter `https://github.com/Casual-Gamer8001/RemotePlayWhatever/releases/latest/download/RemotePlayWhatever-decky.zip` and select **Install**.
    - Download that zip (in Desktop Mode, for example) and use **Install Plugin from ZIP File**.
-4. Open **Remote Play Whatever** in the Quick Access Menu. If it says Remote Play Whatever isn't installed, select **Download**; if it says it's too old, select **Update**. Either fetches the newest AppImage from this fork's releases.
+4. Open **Casual’s Remote Play Whatever** in Decky's list in the Quick Access Menu. If it says Remote Play Whatever isn't installed, select **Download**; if it says it's too old, select **Update**. Either fetches the newest AppImage from this fork's releases.
 
-The plugin isn't in Decky's plugin store. To update it, install it again the same way.
+The plugin isn't in Decky's plugin store. To update it, install it again the same way. If you have version 0.1.0 or 0.1.1, read [Updating from version 0.1.0 or 0.1.1](#updating-from-version-010-or-011) first.
 
 The plugin uses the first AppImage it finds:
 
@@ -27,10 +27,28 @@ The plugin uses the first AppImage it finds:
 
 The plugin needs a version of Remote Play Whatever with Game Mode support, released along with the plugin. If you already have it in one of those folders, there's nothing to download. If the AppImage it finds is older, the panel says it's too old and offers **Update**. A too-old AppImage is passed over once the plugin has tried it, so an older one in `~/Applications` doesn't hide a newer one in `~/Downloads`. You don't need the AppImage as a non-Steam game in your library anymore. Don't start it from there while the plugin is running it.
 
+### Updating from version 0.1.0 or 0.1.1
+
+Before version 0.2.0 this plugin was called **Remote Play Whatever**. An older, unrelated plugin has the same name, so Decky offers it as this plugin's update (version 1.0.0). Don't accept that update: it replaces this plugin with the other one, which can stop Decky from loading. Instead, uninstall **Remote Play Whatever** in Decky's settings (**Plugins**), then install this plugin again as above. The AppImage it downloaded and its settings stay.
+
+If you already accepted that update and Decky no longer loads (it says "A crash loop has been detected"), switch to Desktop Mode and paste this into Konsole, so that Decky skips the other plugin:
+
+```sh
+python3 - <<'EOF'
+import json, os
+path = os.path.expanduser("~/homebrew/settings/loader.json")
+settings = json.load(open(path))
+settings.setdefault("disabled_plugins", []).append("Remote Play Whatever")
+json.dump(settings, open(path, "w"), indent=4)
+EOF
+```
+
+Then restart the Deck, uninstall **Remote Play Whatever** in Decky's settings (**Plugins**), and install this plugin again.
+
 ## Use
 
 1. Start your game from your Steam library, as usual.
-2. Press **···** and open **Remote Play Whatever**. It starts Remote Play Whatever in the background, then shows **Ready to share** and the game's name.
+2. Press **···** and open **Casual’s Remote Play Whatever**. It starts Remote Play Whatever in the background, then shows **Ready to share** and the game's name.
 3. Bring people in:
    - **Invite a friend** lists your Steam friends, online ones first. Pick one, and the invite goes to their Steam chat.
    - **Create guest link** makes a link that anyone can use with the free Steam Link app, with no Steam account needed:
