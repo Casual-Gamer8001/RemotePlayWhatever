@@ -60,7 +60,7 @@ Then restart the Deck, uninstall **Remote Play Whatever** in Decky's settings (*
 4. Under **Guests**, each guest has **Keyboard**, **Mouse** and **Controller** switches. These decide which of their inputs reach your game. **Remove** sends that guest away.
 5. **End session** disconnects everyone.
 
-You can close the Quick Access Menu and play: the session continues. Pop-up notifications tell you when someone joins or leaves.
+You can close the Quick Access Menu and play: the session continues. When someone joins while the panel is open, the Quick Access Menu closes by itself a few seconds later, because while it's open it covers the game in your guests' view too. Pop-up notifications tell you when someone joins or leaves.
 
 ## Settings
 

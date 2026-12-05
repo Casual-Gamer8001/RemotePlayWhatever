@@ -8,6 +8,7 @@ import {
   PanelSectionRow,
   ProgressBar,
   ToggleField,
+  Navigation,
   showModal,
   staticClasses,
 } from "@decky/ui";
@@ -19,7 +20,7 @@ import {
   toaster,
   useQuickAccessVisible,
 } from "@decky/api";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FaUserFriends } from "react-icons/fa";
 import qrcode from "qrcode-generator";
 
@@ -171,6 +172,42 @@ function useRpwState(): State | null {
     return () => window.clearInterval(timer);
   }, [visible]);
   return state;
+}
+
+// With a guest's controller connected, Steam takes a side menu closing within about a second of opening,
+// or of that controller connecting, for a press of the Steam button, and opens its main menu over the game.
+const CLOSE_AFTER_JOIN_MS = 3000;
+
+/**
+ * While the panel is open, a guest who joins sees the Quick Access Menu over the game: close it for them,
+ * once it has stayed open for CLOSE_AFTER_JOIN_MS after the latest join. If it closes before that, it's left alone.
+ */
+function useCloseWhenGuestJoins() {
+  const visible = useVisible();
+  const [joins, setJoins] = useState(0);
+  const handled = useRef(0);
+  useEffect(() => {
+    const listener = addEventListener<[guest: { name: string }]>("rpw_joined", () => setJoins((n) => n + 1));
+    return () => {
+      removeEventListener("rpw_joined", listener);
+    };
+  }, []);
+  useEffect(() => {
+    if (joins === handled.current) return undefined;
+    if (!visible) {
+      handled.current = joins;
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      handled.current = joins;
+      try {
+        Navigation.CloseSideMenus();
+      } catch (e) {
+        console.error("Remote Play Whatever: couldn't close the Quick Access Menu", e);
+      }
+    }, CLOSE_AFTER_JOIN_MS);
+    return () => window.clearTimeout(timer);
+  }, [joins, visible]);
 }
 
 function toast(title: string, body = "") {
@@ -697,6 +734,7 @@ function SettingsSection({ state }: { state: State }) {
 
 function Content() {
   const state = useRpwState();
+  useCloseWhenGuestJoins();
   if (!state) {
     return (
       <PanelSection>

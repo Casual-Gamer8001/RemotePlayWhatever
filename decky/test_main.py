@@ -419,6 +419,7 @@ class SessionTests(Case):
         self.assertEqual((alice["key"], alice["name"], alice["keyboard"], alice["controller"]),
                          ("g-alice", "Alice", False, True))
         await self.until(lambda: "Alice joined" in self.toasts(), "Alice's toast")
+        self.assertIn(("rpw_joined", ({"name": "Alice"},)), emitted)  # the panel closes the Quick Access Menu
 
         # Bob's invite waits, and Steam made no group
         result = await plugin.invite(int(BOB))

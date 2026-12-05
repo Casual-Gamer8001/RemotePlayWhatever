@@ -848,6 +848,8 @@ class Plugin:
         await self._request_status()
 
     async def _on_joined(self, child: _Child, event: Event) -> None:
+        # The panel closes the Quick Access Menu, which would cover the game in the guest's stream.
+        await self._emit("rpw_joined", {"name": _guest_name(event)})
         await self._toast(_guest_name(event) + " joined", "Remote Play Together")
         await self._request_status()
 
