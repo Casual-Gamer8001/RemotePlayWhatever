@@ -157,10 +157,14 @@ class Plugin:
 
     async def _unload(self) -> None:
         # "quit", not "end": a Remote Play session outlives the plugin, like the app's window.
+        # Nothing here may wait for the event loop. Decky Loader (3.3.1) stops a plugin with SIGTERM
+        # and closes its end of the plugin's socket; the listener on this side then spins at end of
+        # file without ever yielding, so an await here wouldn't come back and Decky would kill the
+        # plugin after 5 s.
         self._unloading = True
         self._download_cancel = True
         self._cancel_restart()
-        await self._shutdown()
+        self._quit_now()
         for task in list(self._tasks):
             task.cancel()
         decky.logger.info("Unloaded")
@@ -653,6 +657,28 @@ class Plugin:
             await asyncio.wait_for(child.exited.wait(), 3.0)
         except asyncio.TimeoutError:
             pass
+
+    def _quit_now(self) -> None:
+        """_shutdown for _unload, without the event loop: sends quit, polls for the exit, kills if need be."""
+        child = self._child
+        if child is None:
+            return
+        child.stopping = True
+        ended, code = _exit_status(child)
+        if not ended:
+            if child.proc.stdin is not None:
+                try:
+                    # On Linux, where Decky runs, the pipe transport writes at once unless the pipe is
+                    # full. A write left waiting for the loop never goes out: the kill below ends it.
+                    child.proc.stdin.write(b"quit\n")
+                except (OSError, RuntimeError) as e:
+                    decky.logger.warning("Couldn't send quit: %s", e)
+            ended, code = _wait_exit(child, self.quit_timeout)
+            if not ended:
+                decky.logger.warning("RemotePlayWhatever didn't quit within %.0f s; killing it", self.quit_timeout)
+                _kill(child)
+                ended, code = _wait_exit(child, 1.0)
+        decky.logger.info("RemotePlayWhatever stopped (exit code %s)", "unknown" if code is None else code)
 
     async def _write(self, line: str, child: Optional[_Child] = None) -> bool:
         child = child or self._child
@@ -1397,3 +1423,38 @@ def _kill(child: _Child) -> None:
         child.proc.kill()
     except (OSError, ProcessLookupError):
         pass
+
+
+def _exit_status(child: _Child) -> Tuple[bool, Optional[int]]:
+    """(whether it has ended, its exit code if known), asked of the system: see Plugin._unload."""
+    if child.proc.returncode is not None:
+        return True, child.proc.returncode
+    waitid = getattr(os, "waitid", None)
+    if waitid is not None:
+        try:
+            # WNOWAIT leaves the exit to asyncio's child watcher, which still reaps it.
+            info = waitid(os.P_PID, child.proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)  # type: ignore[attr-defined]
+        except ChildProcessError:
+            return True, None  # the watcher has reaped it already
+        except OSError:
+            return False, None
+        if info is None:
+            return False, None
+        exited = info.si_code == os.CLD_EXITED  # type: ignore[attr-defined]
+        return True, info.si_status if exited else -info.si_status
+    # Windows, where only the tests run: asyncio keeps the subprocess.Popen in its transport.
+    try:
+        code = child.proc._transport.get_extra_info("subprocess").poll()  # type: ignore[attr-defined]
+    except Exception:  # noqa: BLE001 - not knowing means waiting until the timeout, then killing it
+        return False, None
+    return code is not None, code
+
+
+def _wait_exit(child: _Child, timeout: float) -> Tuple[bool, Optional[int]]:
+    """_exit_status, polled for up to timeout seconds."""
+    deadline = time.monotonic() + timeout
+    while True:
+        ended, code = _exit_status(child)
+        if ended or time.monotonic() >= deadline:
+            return ended, code
+        time.sleep(0.02)

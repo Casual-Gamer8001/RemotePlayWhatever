@@ -278,7 +278,27 @@ class Case(unittest.IsolatedAsyncioTestCase):
         self.plugin = self.make_plugin()
 
     async def asyncTearDown(self):
+        child = self.plugin._child
+        if child is not None:
+            await self.sent_everything(child)
         await self.plugin._unload()
+        if child is not None:
+            # _unload doesn't wait for the event loop: let asyncio see the exit before the loop closes.
+            try:
+                await asyncio.wait_for(child.proc.wait(), 10)
+            except asyncio.TimeoutError:
+                pass
+
+    async def sent_everything(self, child):
+        """Waits until earlier commands have gone out. _unload doesn't run the event loop, and on
+        Windows asyncio queues a write behind one still in flight, so its quit would never be sent."""
+        transport = child.proc.stdin.transport if child.proc.stdin is not None else None
+        deadline = time.monotonic() + 5
+        while transport is not None and time.monotonic() < deadline:
+            await asyncio.sleep(0.01)  # also runs a finished write's callback
+            # _write_fut: a write the Windows (proactor) pipe transport still counts as in flight.
+            if not transport.get_write_buffer_size() and getattr(transport, "_write_fut", None) is None:
+                return
 
     def make_plugin(self, mode=""):
         plugin = main.Plugin()
@@ -525,22 +545,38 @@ class LifecycleTests(Case):
         self.assertTrue((await self.plugin.start())["ok"])
         self.assertTrue((await self.plugin.create_link())["ok"])
         child = self.plugin._child
+        await self.sent_everything(child)
         await self.plugin._unload()
-        self.assertEqual(child.proc.returncode, 0)
-        self.assertTrue(child.saw_bye)
+        self.assertTrue(main._exit_status(child)[0])  # it waited for the app
         self.assertEqual(self.commands()[-1], "quit")
         self.assertNotIn("end", self.commands())
+        self.assertEqual(await asyncio.wait_for(child.proc.wait(), 10), 0)
+
+    async def test_unload_never_waits_for_the_event_loop(self):
+        # While Decky Loader stops a plugin, the plugin's event loop may never run again (see
+        # _unload), so _unload must finish in one step: driven by hand, it ends without yielding.
+        self.assertTrue((await self.plugin.start())["ok"])
+        child = self.plugin._child
+        await self.sent_everything(child)
+        unload = self.plugin._unload()
+        with self.assertRaises(StopIteration):
+            unload.send(None)
+        self.assertTrue(main._exit_status(child)[0])
+        self.assertEqual(self.commands()[-1], "quit")
+        self.assertEqual(await asyncio.wait_for(child.proc.wait(), 10), 0)
 
     async def test_unload_kills_an_app_that_hangs(self):
         self.mode("hang-on-quit")
         self.plugin.quit_timeout = 0.5
+        asyncio.get_running_loop().slow_callback_duration = 5.0  # _unload blocks on purpose
         self.assertTrue((await self.plugin.start())["ok"])
         child = self.plugin._child
+        await self.sent_everything(child)
         began = time.monotonic()
         await self.plugin._unload()
         took = time.monotonic() - began
-        self.assertIsNotNone(child.proc.returncode)
-        self.assertNotEqual(child.proc.returncode, 0)
+        self.assertTrue(main._exit_status(child)[0])
+        self.assertNotEqual(await asyncio.wait_for(child.proc.wait(), 10), 0)
         self.assertGreaterEqual(took, 0.45)
         self.assertLess(took, 6)
         self.assertEqual(self.commands()[-1], "quit")

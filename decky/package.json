@@ -1,6 +1,6 @@
 {
   "name": "remote-play-whatever-decky",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Share any game, including non-Steam games and emulators, with Steam Remote Play Together from the Steam Deck's Quick Access Menu.",
   "type": "module",
   "scripts": {

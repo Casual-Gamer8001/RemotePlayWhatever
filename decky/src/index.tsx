@@ -401,10 +401,11 @@ function LinkSection({ link }: { link: string }) {
         <QrCode text={link} />
       </PanelSectionRow>
       <PanelSectionRow>
+        {/* The link's case matters, so a theme that capitalizes labels mustn't change it. */}
         <Field
           focusable
           bottomSeparator="none"
-          label={<span style={{ wordBreak: "break-all" }}>{link}</span>}
+          label={<span style={{ wordBreak: "break-all", textTransform: "none" }}>{link}</span>}
           description="One guest per link. It opens the Steam Link app."
         />
       </PanelSectionRow>
