@@ -1617,10 +1617,11 @@ void FriendsListFrame::UpdateStatus()
     }
     // Menu items are greyed or not as the session goes (a menu item's
     // shortcut, or a command for it, does nothing while it's greyed), not
-    // only when a menu is opened.
-    const wxString menuState = wxString::Format("%d%d%d%d%d%d%d", session, hasLink, creating,
+    // only when a menu is opened. Share my screen and Play a program also
+    // depend on whether a game is running.
+    const wxString menuState = wxString::Format("%d%d%d%d%d%d%d%d", session, hasLink, creating,
                                                 m_tray && m_tray->IsIconInstalled(), ourScreen, screenStarting,
-                                                programStarting);
+                                                programStarting, game.IsValid());
     if (menuState != m_menuState)
     {
         m_menuState = menuState;
