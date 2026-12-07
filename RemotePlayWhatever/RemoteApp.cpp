@@ -281,6 +281,7 @@ int RemoteApp::OnRun()
         return wxApp::OnRun();
     }
 
+    bool gaveUp = false;
     if(!m_inviteQue.empty() &&
         GetRunningGameID().IsValid() &&
         GClientContext()->SteamUser()->BLoggedOn()
@@ -293,12 +294,28 @@ int RemoteApp::OnRun()
         m_inviteHandler->SetKeepExistingGroups(true);
         QueueInviter qinviter(m_inviteHandler, &m_inviteQue);
         qinviter.SendInvites();
+        // Steam never answers an invite it refused (or one for a game that has
+        // closed since), so each answer gets a minute, then the rest are given up.
+        size_t left = m_inviteQue.size();
+        wxLongLong lastAnswer = wxGetLocalTimeMillis();
         while(qinviter.Running())
         {
             // look at me... i'm the main event loop now
             GClientContext()->RunCallbacks();
             m_inviteHandler->GroupTick();   // fire the async (group-gated) invite
 
+            if (m_inviteQue.size() != left)
+            {
+                left = m_inviteQue.size();
+                lastAnswer = wxGetLocalTimeMillis();
+            }
+            else if (wxGetLocalTimeMillis() - lastAnswer > 60000)
+            {
+                std::cout << "Error: Steam didn't answer the invite for " << m_inviteQue.front()
+                          << " within a minute, so it and any after it weren't sent." << std::endl;
+                gaveUp = true;
+                break;
+            }
             wxMilliSleep(200);
         }
     }
@@ -308,7 +325,7 @@ int RemoteApp::OnRun()
         m_inviteHandler->CancelInvite(m_inviteToCancel, m_guestID);
     }
 
-    return 0;
+    return gaveUp ? 1 : 0;
 }
 
 int RemoteApp::OnExit()
