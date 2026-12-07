@@ -127,10 +127,11 @@ jobs:
           $subject = (git log -1 --format=%s).Trim()
           $tag = if ($env:GITHUB_REF_NAME -eq 'master') { "build-$env:GITHUB_RUN_NUMBER" } else { 'branch-' + ($env:GITHUB_REF_NAME -replace '[^A-Za-z0-9._-]', '-') }
           # What's new since the previous release: commit titles, newest first (plain ASCII, one per line).
+          # Titles starting "README", "Build:" (the build itself, nothing users see), "TEST ONLY" or "Merge " are left out.
           $previous = git describe --tags --abbrev=0 --match 'build-*' 'HEAD^' 2>$null
           $global:LASTEXITCODE = 0
           $titles = if ($previous) { git log --no-merges --format=%s "$previous..HEAD" } else { git log -1 --format=%s }
-          $notes = @($titles | Where-Object { $_ -and $_ -notmatch '^(TEST ONLY|Merge |README)' } | ForEach-Object {
+          $notes = @($titles | Where-Object { $_ -and $_ -notmatch '^(TEST ONLY|Merge |README|Build:)' } | ForEach-Object {
             $t = $_ -replace "[\u2018\u2019]", "'" -replace '[\u201C\u201D]', '"' -replace '[\u2013\u2014]', '-'
             $t = ($t.Normalize([Text.NormalizationForm]::FormD) -replace '[^\x20-\x7E]', '').Trim()
             if ($t.Length -gt 100) { $t.Substring(0, 97) + '...' } else { $t }

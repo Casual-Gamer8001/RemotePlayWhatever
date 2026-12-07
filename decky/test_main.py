@@ -970,6 +970,17 @@ class PredatesServeTests(unittest.TestCase):
         self.assertFalse(predates(self.child("Error: Unable to initialize GTK+, is DISPLAY set properly?")))
 
 
+class PackageTests(unittest.TestCase):
+    def test_the_lockfile_names_only_the_public_npm_registry(self):
+        """npm writes whatever registry the machine that ran it uses into package-lock.json; anyone
+        building the plugin, and the CI, needs the public one."""
+        with open(os.path.join(HERE, "package-lock.json"), encoding="utf-8") as f:
+            packages = json.load(f)["packages"]
+        elsewhere = [key for key, package in packages.items()
+                     if "resolved" in package and not package["resolved"].startswith("https://registry.npmjs.org/")]
+        self.assertEqual(elsewhere, [])
+
+
 def tearDownModule():
     if not os.environ.get("RPW_KEEP_TEST_WORK"):
         shutil.rmtree(WORK, ignore_errors=True)
