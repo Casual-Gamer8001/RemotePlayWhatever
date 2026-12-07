@@ -227,8 +227,38 @@ bool WritePending(const PendingUpdate& pending)
     return file.IsOpened() && file.Write(text, wxConvUTF8) && file.Close();
 }
 
+// The files a release puts next to the program: the program itself (whatever
+// it's called now), its DLLs and version.json. Only those ever get an X.old (an
+// update replaced X) or an X.bad (a rollback put a new X aside), so files of
+// the user's that happen to end that way are never touched: the package has no
+// folder of its own, so the app may well sit in Downloads or on the desktop.
+bool IsReleaseFile(const wxString& name)
+{
+    static const char* const kDllPrefixes[] = { "wx", "opensteamapi", "msvcp140", "vcruntime140", "concrt140",
+                                                "vccorlib140" };
+    const wxString lower = name.Lower();
+    if (lower == wxString(kProgramName).Lower() || lower == wxFileName(ExePath()).GetFullName().Lower() ||
+        lower == "version.json")
+    {
+        return true;
+    }
+    if (!lower.EndsWith(".dll"))
+    {
+        return false;
+    }
+    for (size_t i = 0; i < sizeof(kDllPrefixes) / sizeof(kDllPrefixes[0]); ++i)
+    {
+        if (lower.StartsWith(kDllPrefixes[i]))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // X.old next to X (what an update renamed), and X.bad (what a rollback put
-// aside); the program they belong to isn't running any more.
+// aside), for the program's own files (IsReleaseFile); the program they belong
+// to isn't running any more.
 void RemoveReplacedFiles(bool olds, bool bads)
 {
     wxLogNull quiet;
@@ -248,7 +278,8 @@ void RemoveReplacedFiles(bool olds, bool bads)
     }
     for (size_t i = 0; i < files.size(); ++i)
     {
-        if (wxFileExists(files[i].Left(files[i].length() - 4)))
+        const wxString target = files[i].Left(files[i].length() - 4);
+        if (IsReleaseFile(wxFileName(target).GetFullName()) && wxFileExists(target))
         {
             ::DeleteFileW(files[i].wc_str());
         }
@@ -1052,7 +1083,19 @@ void AppUpdater::MarkStartedOK()
     wxLogNull quiet;
     if (wxFileExists(PendingPath()))
     {
+        // The update's own list of what it replaced, which can name files this
+        // build doesn't know (a newer package may bring another DLL).
+        PendingUpdate pending;
+        const bool listed = ReadPending(pending);
         ::DeleteFileW(PendingPath().wc_str());
+        for (size_t i = 0; listed && i < pending.files.size(); ++i)
+        {
+            const wxString target = Join(AppDir(), pending.files[i].first);
+            if (pending.files[i].second && wxFileExists(target) && wxFileExists(target + ".old"))
+            {
+                ::DeleteFileW((target + ".old").wc_str());
+            }
+        }
         RemoveReplacedFiles(true, true);
     }
 #endif
