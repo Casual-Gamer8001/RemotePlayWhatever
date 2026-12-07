@@ -540,6 +540,25 @@ class SessionTests(Case):
         await asyncio.sleep(0.2)
         self.assertEqual(self.commands().count("status"), before + 1)
 
+    async def test_guest_links_are_left_out_of_the_log(self):
+        self.assertEqual(main._hide_links('{"url": "https://s.team/p/ABCD-EFGH/IJKLMNOP"} s.team/p/Q_1 s.team/p/'),
+                         '{"url": "https://s.team/p/<hidden>"} s.team/p/<hidden> s.team/p/')
+        records = []
+        handler = logging.Handler()
+        handler.emit = records.append
+        level = decky.logger.level
+        decky.logger.addHandler(handler)
+        decky.logger.setLevel(logging.DEBUG)
+        try:
+            self.assertTrue((await self.plugin.start())["ok"])
+            result = await self.plugin.create_link()
+            self.assertEqual(result["url"], "https://s.team/p/FAKE-1")  # the panel still gets the link
+            await self.until(lambda: any("s.team/p/<hidden>" in r.getMessage() for r in records), "the link event logged")
+        finally:
+            decky.logger.removeHandler(handler)
+            decky.logger.setLevel(level)
+        self.assertFalse([r.getMessage() for r in records if "FAKE-1" in r.getMessage()])
+
 
 class LifecycleTests(Case):
     async def test_unload_quits_without_ending_the_session(self):

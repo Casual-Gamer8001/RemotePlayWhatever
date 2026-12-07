@@ -58,6 +58,13 @@ CA_FILES = ("/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem", "/etc/pki
 # so on stderr, "Unknown long option 'serve'" and then the usage text, and exits (code 255).
 TOO_OLD = "too-old"
 TOO_OLD_MESSAGE = "This Remote Play Whatever is too old for the plugin. Select Update to get the newest one."
+# Steam's guest links (s.team/p/<code>) let anyone in while the session is on, and Decky's log is
+# shared in bug reports, so a link's code is left out of everything logged.
+GUEST_LINK_CODE = re.compile(r"(s\.team/p/)[A-Za-z0-9_/-]+")
+
+
+def _hide_links(text: str) -> str:
+    return GUEST_LINK_CODE.sub(r"\1<hidden>", text)
 UNKNOWN_SERVE = re.compile(r"unknown (long )?option.*\bserve\b", re.IGNORECASE)
 USAGE_LINE = re.compile(r"^\s*usage:|^\s+(-\w, )?--[a-z][\w-]*", re.IGNORECASE)
 
@@ -514,14 +521,14 @@ class Plugin:
                 try:
                     event = json.loads(line)
                 except ValueError:
-                    decky.logger.warning("Not JSON from RemotePlayWhatever: %s", line[:300])
+                    decky.logger.warning("Not JSON from RemotePlayWhatever: %s", _hide_links(line[:300]))
                     continue
                 if not isinstance(event, dict) or not isinstance(event.get("event"), str):
                     continue
                 try:
                     await self._handle(child, event)
                 except Exception:  # noqa: BLE001 - one bad event mustn't stop the reader
-                    decky.logger.exception("Couldn't handle %s", line[:300])
+                    decky.logger.exception("Couldn't handle %s", _hide_links(line[:300]))
         finally:
             child.stdout_done.set()
 
@@ -542,7 +549,7 @@ class Plugin:
                 child.note_stderr(line)
                 if logged < 200:  # its log, within reason
                     logged += 1
-                    decky.logger.info("RemotePlayWhatever: %s", line[:500])
+                    decky.logger.info("RemotePlayWhatever: %s", _hide_links(line[:500]))
         finally:
             child.stderr_done.set()
 
@@ -800,7 +807,7 @@ class Plugin:
         kind = event["event"]
         if kind not in ("status", "friends"):
             self._events.append(dict(event, at=time.time()))
-            decky.logger.info("Event: %s", json.dumps(event)[:300])
+            decky.logger.info("Event: %s", _hide_links(json.dumps(event)[:300]))
         handler = getattr(self, "_on_" + kind.replace("-", "_"), None)
         if handler is not None:
             await handler(child, event)

@@ -116,14 +116,134 @@ namespace clientvt
         return file;
     }
 
+    // A log is meant to be attached to a public bug report, so two things are
+    // taken out of every line first: guest links (Steam's are s.team/p/<code>,
+    // and a link lets anyone into the session while it's on) and the user's
+    // own folder (its name is often the user's name). `homes` are that folder
+    // the ways it may be written; slashes and letter case don't matter.
+    inline std::string ScrubLogLine(std::string line, const std::vector<std::string>& homes, const char* homeName)
+    {
+        static const char kLink[] = "s.team/p/";
+        static const char kHidden[] = "<hidden>";
+        for (size_t at = line.find(kLink); at != std::string::npos; at = line.find(kLink, at))
+        {
+            const size_t code = at + sizeof(kLink) - 1;
+            size_t end = code;
+            while (end < line.size() &&
+                   (std::isalnum((unsigned char)line[end]) || line[end] == '-' || line[end] == '_' || line[end] == '/'))
+                ++end;
+            if (end > code)
+                line.replace(code, end - code, kHidden);
+            at = code + (end > code ? sizeof(kHidden) - 1 : 0);
+        }
+
+        const size_t nameLength = std::strlen(homeName);
+        for (size_t h = 0; h < homes.size(); ++h)
+        {
+            const std::string& home = homes[h];
+            for (size_t at = 0; at + home.size() <= line.size();)
+            {
+                size_t i = 0;
+                for (; i < home.size(); ++i)
+                {
+                    const char a = line[at + i], b = home[i];
+                    const bool slashes = (a == '/' || a == '\\') && (b == '/' || b == '\\');
+                    if (!slashes && std::tolower((unsigned char)a) != std::tolower((unsigned char)b))
+                        break;
+                }
+                // Only the whole folder: C:\Users\Jo isn't part of C:\Users\Joan.
+                const size_t after = at + home.size();
+                if (i == home.size() &&
+                    (after == line.size() || !(std::isalnum((unsigned char)line[after]) || line[after] == '.' ||
+                                               line[after] == '_' || line[after] == '-' || (unsigned char)line[after] >= 0x80)))
+                {
+                    line.replace(at, home.size(), homeName);
+                    at += nameLength;
+                }
+                else
+                {
+                    ++at;
+                }
+            }
+        }
+        return line;
+    }
+
+    // The user's folder the ways a log line may spell it, and what it's
+    // replaced with.
+    inline const std::vector<std::string>& HomeFolders()
+    {
+        static const std::vector<std::string> homes = []()
+        {
+            std::vector<std::string> found;
+            std::vector<std::string> raw;
+#if defined(_WIN32)
+            wchar_t profile[MAX_PATH];
+            const DWORD n = ::GetEnvironmentVariableW(L"USERPROFILE", profile, MAX_PATH);
+            if (n > 0 && n < MAX_PATH)
+            {
+                // Paths reach the log as UTF-8 or in the system's ANSI code page.
+                const UINT pages[] = { CP_UTF8, CP_ACP };
+                for (size_t p = 0; p < sizeof(pages) / sizeof(pages[0]); ++p)
+                {
+                    const int len = ::WideCharToMultiByte(pages[p], 0, profile, (int)n, NULL, 0, NULL, NULL);
+                    if (len > 0)
+                    {
+                        std::string s((size_t)len, '\0');
+                        ::WideCharToMultiByte(pages[p], 0, profile, (int)n, &s[0], len, NULL, NULL);
+                        raw.push_back(s);
+                    }
+                }
+            }
+#else
+            if (const char* home = std::getenv("HOME"))
+                raw.push_back(home);
+#endif
+            for (size_t i = 0; i < raw.size(); ++i)
+            {
+                std::string s = raw[i];
+                while (s.size() > 1 && (s[s.size() - 1] == '/' || s[s.size() - 1] == '\\'))
+                    s.erase(s.size() - 1);
+                // Too short to be anyone's own folder ("/", "C:\").
+                const bool deep = s.find_first_of("/\\") != std::string::npos && s.size() > 3;
+                bool seen = false;
+                for (size_t j = 0; j < found.size(); ++j)
+                    seen = seen || found[j] == s;
+                if (deep && !seen)
+                    found.push_back(s);
+            }
+            return found;
+        }();
+        return homes;
+    }
+
+#if defined(_WIN32)
+    inline const char* HomeFolderName() { return "%USERPROFILE%"; }
+#else
+    inline const char* HomeFolderName() { return "~"; }
+#endif
+
     inline void Log(const char* fmt, ...)
     {
         if (!DebugEnabled())
             return;
         va_list ap;
         va_start(ap, fmt);
-        std::vfprintf(stderr, fmt, ap);
+        va_list again;
+        va_copy(again, ap);
+        const int length = std::vsnprintf(NULL, 0, fmt, ap);
         va_end(ap);
+        std::string line;
+        if (length > 0)
+        {
+            line.resize((size_t)length + 1);
+            std::vsnprintf(&line[0], line.size(), fmt, again);
+            line.resize((size_t)length);
+        }
+        va_end(again);
+        line = ScrubLogLine(line, HomeFolders(), HomeFolderName());
+
+        std::fputs(line.c_str(), stderr);
         std::fflush(stderr);
         if (std::FILE* file = LogFile())
         {
@@ -133,9 +253,7 @@ namespace clientvt
             std::fprintf(file, "[%02u:%02u:%02u.%03u] ", (unsigned)now.wHour, (unsigned)now.wMinute,
                          (unsigned)now.wSecond, (unsigned)now.wMilliseconds);
 #endif
-            va_start(ap, fmt);
-            std::vfprintf(file, fmt, ap);
-            va_end(ap);
+            std::fputs(line.c_str(), file);
             std::fflush(file);
         }
     }
