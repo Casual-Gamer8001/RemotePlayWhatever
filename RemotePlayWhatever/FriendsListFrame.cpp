@@ -2445,13 +2445,15 @@ void FriendsListFrame::OnRemotePlayInviteResult(RemotePlayInviteResult_t* invite
             return;
         }
         UpdateStatus();
-        wxMessageBox(
-            "Couldn't start Remote Play. " + DescribeLaunchResult(inviteResultCb->m_eResult) +
-            wxString::Format("\n\n(Steam result %d)", (int)inviteResultCb->m_eResult),
-            "Remote Play Whatever",
-            wxOK | wxICON_ERROR,
-            IsShown() ? this : nullptr
-        );
+        // Shown once this callback has returned: while it runs, Steam's other
+        // callbacks (guests joining, links, controllers) wait, and a box can
+        // sit unseen behind a full-screen game for a long time.
+        const wxString message = "Couldn't start Remote Play. " + DescribeLaunchResult(inviteResultCb->m_eResult) +
+                                 wxString::Format("\n\n(Steam result %d)", (int)inviteResultCb->m_eResult);
+        CallAfter([this, message]()
+        {
+            wxMessageBox(message, "Remote Play Whatever", wxOK | wxICON_ERROR, IsShown() ? this : nullptr);
+        });
         return;
     }
 
