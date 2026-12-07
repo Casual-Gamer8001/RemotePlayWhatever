@@ -51,6 +51,8 @@
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. Click Play a program that isn't in Steam and pick its program file. Steam starts it like a non-Steam game without adding it to your library, so your guests hear it and see its window while it's in front. You can also add it to Steam yourself with Games > Add a Non-Steam Game to My Library." } },
     { "@type": "Question", "name": "Can I share a Game Pass or Xbox app game?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. Click Share my screen, wait for Ready to share your screen, then start the game the usual way. Guests see your whole screen, but Steam doesn't send them its sound." } },
+    { "@type": "Question", "name": "My guests can watch but can't play. What's wrong?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Steam pauses guests' keyboard, mouse and controller while another window is in front on your PC or Steam's overlay is open, so click the game. Check their switches in the guest controls window, and if it still doesn't work, quit the game, start it again through Steam (with Play a program that isn't in Steam for a program that isn't in your library) and invite them again. In an emulator, pick the XInput or SDL input for the guest's player: Steam usually hands a guest's controller to the game as an Xbox controller." } },
     { "@type": "Question", "name": "Windows says the publisher is unknown. Is it safe?",
       "acceptedAnswer": { "@type": "Answer", "text": "The app isn't code-signed, so Windows SmartScreen warns about it: click More info, then Run anyway. It's open source under the MIT License, and every download is built by GitHub Actions from the public source code." } }
   ]
@@ -220,6 +222,10 @@
     <details>
       <summary>Can I share a Game Pass or Xbox app game?</summary>
       <p>Yes. Click <b>Share my screen</b>, wait for <i>Ready to share your screen</i>, then start the game the usual way. Guests see your whole screen, but Steam doesn't send them its sound.</p>
+    </details>
+    <details>
+      <summary>My guests can watch but can't play. What's wrong?</summary>
+      <p>Steam pauses guests' keyboard, mouse and controller while another window is in front on your PC or Steam's overlay is open, so click the game. Check their switches in the guest controls window, and if it still doesn't work, quit the game, start it again through Steam (with <b>Play a program that isn't in Steam</b> for a program that isn't in your library) and invite them again. In an emulator, pick the XInput or SDL input for the guest's player: Steam usually hands a guest's controller to the game as an Xbox controller. The README's <a href="https://github.com/Casual-Gamer8001/RemotePlayWhatever#troubleshooting">Troubleshooting</a> has more.</p>
     </details>
     <details>
       <summary>Windows says the publisher is unknown. Is it safe?</summary>
