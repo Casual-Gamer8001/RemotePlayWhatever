@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/Casual-Gamer8001/RemotePlayWhatever#troubleshooting
+    about: Fixes for the most common problems, such as a guest who can only watch, no sound, or an invite that doesn't arrive.

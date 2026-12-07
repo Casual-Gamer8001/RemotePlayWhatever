@@ -1,0 +1,71 @@
+name: Something doesn't work
+description: Guests can't join, see, hear or play, invites don't arrive, the app shows an error, ...
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. The README's [Troubleshooting](https://github.com/Casual-Gamer8001/RemotePlayWhatever#troubleshooting) section has fixes for the most common problems (a guest who can only watch, no sound, an invite that doesn't arrive), so it's worth a look first.
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system (the PC sharing the game)
+      options:
+        - Windows
+        - Steam Deck, Game Mode plugin
+        - Steam Deck, Desktop Mode
+        - Another Linux PC
+        - macOS
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: On Windows, **Help > About Remote Play Whatever** shows it. Otherwise, the release you downloaded.
+      placeholder: build 128
+  - type: dropdown
+    id: started
+    attributes:
+      label: How you started the game
+      options:
+        - From my Steam library, or with Play in the app
+        - Added to Steam as a non-Steam game, then started from Steam
+        - With Play a program that isn't in Steam
+        - With Share my screen, then started it the usual way
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: The game or emulator
+      placeholder: RPCS3 0.0.34 with Persona 5
+  - type: dropdown
+    id: joined
+    attributes:
+      label: How your guest joined
+      options:
+        - A Steam invite (Invite next to a friend)
+        - A guest link
+        - Not sure
+  - type: input
+    id: device
+    attributes:
+      label: Your guest's device
+      placeholder: The Steam Link app on an iPhone, Steam on a Windows PC, ...
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead, with any message the app or Steam showed.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Debug log
+      description: |
+        A log shows what the app asked Steam to do. On Windows, put an empty file named `rpw-debug.log` next to `RemotePlayWhatever.exe`, open the app, do what went wrong, then close it and attach the file here. On Linux and macOS, start the app from a terminal with `RPW_VTDEBUG=1` set and paste what it prints.
+        The log lists Steam IDs. Older builds also wrote guest links into it, so end the session before you attach it: its links stop working then.
+      placeholder: Drag the file here, or paste it.

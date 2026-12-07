@@ -155,7 +155,12 @@ A shortcut is left out if your keyboard layout uses that key combination to type
 - **"Start a game through Steam first"**: the game has to be started from Steam, or with **Play** in the app, so that Steam knows it's running. For a game that isn't in your Steam library, use **Play a program that isn't in Steam**; for one Steam can't start, **Share my screen**.
 - **A game from the Xbox app, Game Pass or another launcher isn't found**: Steam only knows about games it starts itself. Click **Share my screen**, wait for *Ready to share your screen*, then start the game.
 - **"Steam didn't start the screen share"**: restart Steam and try again.
-- **Your guest can only watch**: Steam didn't set up a Remote Play group for the game. Quit the game, start it again through Steam, and send a new invite.
+- **Your guest can only watch** (their keyboard, mouse or controller does nothing, even if their controller is listed under **Controller order** and **Identify** makes it rumble):
+    - Click the game so it's in front on your PC, and close Steam's overlay if it's open (Shift+Tab): Steam pauses guests' input while another window is in front or the overlay is open.
+    - In the guest controls window, check that their **Keyboard**, **Mouse** and **Controller** switches are on.
+    - Steam may not have set up a Remote Play group for the game. Quit the game, start it again through Steam (for a program that isn't in your Steam library, with **Play a program that isn't in Steam**), and send a new invite.
+    - In an emulator, check its controller settings too: Steam usually hands a guest's controller to the game as an Xbox controller, whatever they hold, so pick the XInput (or SDL) input for the guest's player rather than a DualShock or DualSense one.
+    - If it still doesn't work, [open an issue](https://github.com/Casual-Gamer8001/RemotePlayWhatever/issues) with a debug log (see **Reporting a problem** below).
 - **"Steam doesn't send Remote Play Together invites while you're Invisible"**: set your Steam status to Online, or send a guest link instead.
 - **Your friend didn't get the invite**: use **Copy link** next to "Waiting for *name*" and send them the link another way.
 - **Your guest sees your whole screen**: with a non-Steam game, Steam shows guests your whole screen whenever the game isn't in front. Click the game. (Steam games share only their own window; with **Share my screen** guests always see the whole screen.)
