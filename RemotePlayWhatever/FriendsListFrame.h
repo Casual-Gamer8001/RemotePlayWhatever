@@ -47,6 +47,11 @@ public:
     // The link of a friend's waiting invite, to send it another way.
     void CopyFriendLink(uint64 steamID);
     void ConfirmEndSession();
+    // Quit the app (File > Exit, the tray's Quit, an update restarting it).
+    // A dialog of the app's that's open (Play a program that isn't in Steam,
+    // say) is cancelled first, and the window closes once that dialog is
+    // gone: closing it underneath would delete the dialog while it's in use.
+    void Quit();
 
     // Updating to a newer release (release builds on Windows).
     bool UpdatesSupported() const;
@@ -247,6 +252,10 @@ private:
     wxLongLong m_guestLinkKeyRetryAt;
     wxLongLong m_hotKeyLinkSince;   // when Ctrl+Alt+L asked Steam for a link (0 = not waiting)
     wxLongLong m_gameShownAt;       // when ShowGameToGuests last brought the game forward (0 = never)
+    bool m_quitWhenFree;            // Quit() is waiting for a dialog to close
+    wxWeakRef<wxDialog> m_quitAfter;    // ...this one, which it cancelled
+    // A dialog of this window's that's showing modally, if any.
+    wxDialog* OpenModalDialog() const;
 
     STEAM_CALLBACK(FriendsListFrame, OnRemotePlayInviteResult, RemotePlayInviteResult_t, m_remoteInviteResultCb);
     STEAM_CALLBACK(FriendsListFrame, OnPersonaStateChange, PersonaStateChange_t, m_personaStateCb);

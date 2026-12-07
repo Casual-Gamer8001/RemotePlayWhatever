@@ -250,7 +250,7 @@ void RpwTrayIcon::OnMenu(wxCommandEvent& event)
         ApplySavedTheme();
         break;
     case idTrayQuit:
-        m_main->Close(true);
+        m_main->Quit();
         break;
     default:
         event.Skip();

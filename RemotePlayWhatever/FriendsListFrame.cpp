@@ -156,6 +156,7 @@ FriendsListFrame::FriendsListFrame(RemotePlayInviteHandler* handler):
     m_guestLinkKeyRetryAt(0),
     m_hotKeyLinkSince(0),
     m_gameShownAt(0),
+    m_quitWhenFree(false),
     m_remoteInviteResultCb(this, &FriendsListFrame::OnRemotePlayInviteResult),
     m_personaStateCb(this, &FriendsListFrame::OnPersonaStateChange)
 {
@@ -349,7 +350,7 @@ void FriendsListFrame::BuildMenuBar()
             Iconize(true);
         }
     }, idMenuHideToTray);
-    Bind(wxEVT_MENU, [this](wxCommandEvent&) { Close(true); }, wxID_EXIT);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { Quit(); }, wxID_EXIT);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { OnLinkButton(); }, idMenuGuestLink);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowGuestLinkQrCode(true); }, idMenuGuestLinkQr);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowGuestControls(); }, idMenuControls);
@@ -1250,12 +1251,42 @@ void FriendsListFrame::BuildFriendsList(wxSizer* sizer)
     sizer->Add(m_friendsListContainer, 1, wxEXPAND);
 }
 
+void FriendsListFrame::Quit()
+{
+    if (wxDialog* modal = OpenModalDialog())
+    {
+        // Its ShowModal returns once the stack has unwound to it, and the
+        // dialog goes away after that; OnTick (the timer keeps running during
+        // dialogs) quits once it's gone. Not sooner: IsModal() is false as
+        // soon as EndModal is called, while the dialog still exists.
+        m_quitAfter = modal;
+        m_quitWhenFree = true;
+        modal->EndModal(wxID_CANCEL);
+        return;
+    }
+    Close(true);
+}
+
+wxDialog* FriendsListFrame::OpenModalDialog() const
+{
+    for (wxWindowList::compatibility_iterator node = GetChildren().GetFirst(); node; node = node->GetNext())
+    {
+        wxDialog* dialog = wxDynamicCast(node->GetData(), wxDialog);
+        if (dialog && dialog->IsModal())
+        {
+            return dialog;
+        }
+    }
+    return nullptr;
+}
+
 void FriendsListFrame::OnClose(wxCloseEvent& event)
 {
     // Closing the main window quits the app. Take the (usually hidden) control
     // window and the tray icon with it; otherwise they keep the app running
     // invisibly. Only our own windows are destroyed here: the tray icon owns
     // and destroys its own hidden window.
+    m_quitWhenFree = false;
     m_tick.Stop();
     m_updater->Shutdown();
 #if wxUSE_HOTKEY
@@ -2132,7 +2163,7 @@ void FriendsListFrame::OnUpdaterChange()
         break;
     case AppUpdater::Restarting:
         // The new version has started and waits for this one to close.
-        CallAfter([this]() { Close(true); });
+        CallAfter([this]() { Quit(); });
         break;
     case AppUpdater::Postponed:
         // An update installing itself on launch just waits for the next launch.
@@ -2157,6 +2188,14 @@ void FriendsListFrame::OnUpdaterChange()
 
 void FriendsListFrame::OnTick(wxTimerEvent&)
 {
+    // (See Quit.) The dialog it cancelled is gone now; Quit again cancels any
+    // other that has opened since, or closes the window.
+    if (m_quitWhenFree && !m_quitAfter)
+    {
+        m_quitWhenFree = false;
+        Quit();
+        return;
+    }
     switch (ScreenShare::Tick())
     {
     case ScreenShare::TickEnded:
