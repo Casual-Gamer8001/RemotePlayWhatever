@@ -248,6 +248,13 @@ private:
     // used once someone comes in with it).
     std::map<uint32, RemotePlayPlayer_t> m_sessionPlayers;
     long long m_lastGuestSync;  // when SyncConnectedGuests last looked (ms)
+    // Debug log only: what decides whether guests' input reaches the game
+    // (the window in front, the group, whole-screen sharing, each guest's
+    // switches), looked at every few seconds while guests are connected and
+    // logged when it changes. Reports of input not working need it.
+    void LogInputState();
+    std::string m_lastInputState;
+    long long m_lastInputCheck; // ms
 
     void ResetSession();
 

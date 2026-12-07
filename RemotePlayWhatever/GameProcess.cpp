@@ -5,6 +5,7 @@
 #include <wx/msw/wrapwin.h>
 #include <tlhelp32.h>
 #endif
+#include <cstdio>
 #include <cwchar>
 #include <map>
 #include <string>
@@ -241,5 +242,50 @@ bool BringGameWindowToFront()
     return done;
 #else
     return false;
+#endif
+}
+
+std::string DescribeWindowInFront()
+{
+#ifdef __WXMSW__
+    const HWND front = ::GetForegroundWindow();
+    DWORD pid = 0;
+    if (!front || !::GetWindowThreadProcessId(front, &pid) || !pid)
+    {
+        return "none";
+    }
+    std::string name = "?";
+    HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (process)
+    {
+        wchar_t path[MAX_PATH];
+        DWORD length = MAX_PATH;
+        if (::QueryFullProcessImageNameW(process, 0, path, &length) && length > 0)
+        {
+            // The file name alone: the folder can hold the user's name.
+            const wchar_t* file = path;
+            for (const wchar_t* c = path; *c; ++c)
+            {
+                if (*c == L'\\' || *c == L'/')
+                {
+                    file = c + 1;
+                }
+            }
+            const int bytes = ::WideCharToMultiByte(CP_UTF8, 0, file, -1, NULL, 0, NULL, NULL);
+            if (bytes > 1)
+            {
+                name.assign((size_t)bytes, '\0');
+                ::WideCharToMultiByte(CP_UTF8, 0, file, -1, &name[0], bytes, NULL, NULL);
+                name.resize((size_t)bytes - 1);
+            }
+        }
+        ::CloseHandle(process);
+    }
+    char line[64];
+    std::snprintf(line, sizeof(line), " (pid %lu, Steam overlay %d)", (unsigned long)pid,
+                  (int)(pid != ::GetCurrentProcessId() && HasSteamOverlay(pid)));
+    return name + line;
+#else
+    return std::string();
 #endif
 }

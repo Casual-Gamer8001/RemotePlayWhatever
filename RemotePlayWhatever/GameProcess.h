@@ -2,6 +2,7 @@
 #define GAMEPROCESS_H
 
 #include <cstdint>
+#include <string>
 
 // The process ID of the running game that has Steam's in-game overlay loaded,
 // or 0 if there's none (or on platforms where this isn't implemented).
@@ -31,5 +32,12 @@ FrontWindow WindowInFront();
 // no game window or Windows refused. (Windows takes a moment to finish: the
 // game has to answer first, and meanwhile no window is in front.)
 bool BringGameWindowToFront();
+
+// For the debug log: the program whose window is in front, as "rpcs3.exe (pid
+// 1234, Steam overlay 1)" (its file name only), or "none"; empty where this
+// isn't implemented. Steam passes guests' input only while the game is in
+// front, so this tells a report what was. Opens that one process's module
+// list, so it's for an occasional check, not every tick.
+std::string DescribeWindowInFront();
 
 #endif // GAMEPROCESS_H

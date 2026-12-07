@@ -1,4 +1,5 @@
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
@@ -48,6 +49,7 @@ RemotePlayInviteHandler::RemotePlayInviteHandler() :
     m_rosterRevision(0),
     m_sessionEnds(0),
     m_lastGuestSync(0),
+    m_lastInputCheck(0),
     m_resultSlot(0),
     m_resultGroup(0),
     m_resultCode(0),
@@ -444,6 +446,8 @@ void RemotePlayInviteHandler::ResetSession()
     m_linkFriends.clear();
     m_sessionPlayers.clear();
     m_lastGuestSync = 0;
+    m_lastInputState.clear();
+    m_lastInputCheck = 0;
     ++m_rosterRevision;
 }
 
@@ -668,6 +672,7 @@ void RemotePlayInviteHandler::SessionTick()
     }
 
     SyncConnectedGuests(false);
+    LogInputState();
 
     CGameID running = GetRunningGameID();
     if (running.IsValid() && running.ToUint64() == m_sessionGame)
@@ -693,6 +698,48 @@ std::string RemotePlayInviteHandler::TakeNotice()
     std::string notice;
     notice.swap(m_notice);
     return notice;
+}
+
+void RemotePlayInviteHandler::LogInputState()
+{
+    if (!clientvt::DebugEnabled() || m_guests.empty())
+    {
+        return;
+    }
+    const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (m_lastInputCheck && ms - m_lastInputCheck < 2000)
+    {
+        return;
+    }
+    m_lastInputCheck = ms;
+
+    static const char* const kGroupStates[] = { "none", "waiting", "ready", "failed" };
+    CRemoteClientManagerByName* rcm = GClientContext()->RemoteClientManager();
+    std::string guests;
+    for (size_t i = 0; i < m_guests.size(); ++i)
+    {
+        const ConnectedGuest& g = m_guests[i];
+        char one[96];
+        std::snprintf(one, sizeof(one), "%s#%u %s kbd %d mouse %d ctrl %d", i ? ", " : "", g.player.m_unGuestID,
+                      g.steamID ? "friend" : "link", (int)g.wantKbd, (int)g.wantMouse, (int)g.wantCtrl);
+        guests += one;
+    }
+    const CGameID running = GetRunningGameID();
+    const std::string front = DescribeWindowInFront();
+    char line[512];
+    std::snprintf(line, sizeof(line),
+                  "game %llu (running %llu), whole screen %d, group %u %s%s for app %u, game pid %u%s%s; guests: %s",
+                  (unsigned long long)m_sessionGame, (unsigned long long)running.ToUint64(),
+                  (int)rcm->BStreamingDesktopToRemotePlayTogetherEnabled(), m_groupID,
+                  kGroupStates[(int)m_groupState < 4 ? (int)m_groupState : 0],
+                  m_groupForNoGame ? " (the group for no game)" : "", (unsigned)m_groupAppID, m_gamePID,
+                  front.empty() ? "" : ", in front: ", front.c_str(), guests.c_str());
+    if (m_lastInputState != line)
+    {
+        m_lastInputState = line;
+        clientvt::Log("[rp] input check: %s\n", line);
+    }
 }
 
 void RemotePlayInviteHandler::ResolveGroupFailure(bool sendAnyway)
