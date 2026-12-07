@@ -5,7 +5,6 @@
 #include <wx/msw/wrapwin.h>
 #include <tlhelp32.h>
 #endif
-#include <cstdio>
 #include <cwchar>
 #include <map>
 #include <string>
@@ -281,10 +280,8 @@ std::string DescribeWindowInFront()
         }
         ::CloseHandle(process);
     }
-    char line[64];
-    std::snprintf(line, sizeof(line), " (pid %lu, Steam overlay %d)", (unsigned long)pid,
-                  (int)(pid != ::GetCurrentProcessId() && HasSteamOverlay(pid)));
-    return name + line;
+    const bool overlay = pid != ::GetCurrentProcessId() && HasSteamOverlay(pid);
+    return name + " (pid " + std::to_string((unsigned long)pid) + ", Steam overlay " + (overlay ? "1" : "0") + ")";
 #else
     return std::string();
 #endif

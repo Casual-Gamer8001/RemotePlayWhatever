@@ -1,5 +1,4 @@
 #include <chrono>
-#include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
@@ -716,29 +715,29 @@ void RemotePlayInviteHandler::LogInputState()
 
     static const char* const kGroupStates[] = { "none", "waiting", "ready", "failed" };
     CRemoteClientManagerByName* rcm = GClientContext()->RemoteClientManager();
+    // (No snprintf here: Open Steamworks makes it MSVC's _snprintf.)
     std::string guests;
     for (size_t i = 0; i < m_guests.size(); ++i)
     {
         const ConnectedGuest& g = m_guests[i];
-        char one[96];
-        std::snprintf(one, sizeof(one), "%s#%u %s kbd %d mouse %d ctrl %d", i ? ", " : "", g.player.m_unGuestID,
-                      g.steamID ? "friend" : "link", (int)g.wantKbd, (int)g.wantMouse, (int)g.wantCtrl);
-        guests += one;
+        guests += std::string(i ? ", " : "") + "#" + std::to_string(g.player.m_unGuestID) + (g.steamID ? " friend" : " link") +
+                  " kbd " + std::to_string((int)g.wantKbd) + " mouse " + std::to_string((int)g.wantMouse) + " ctrl " +
+                  std::to_string((int)g.wantCtrl);
     }
     const CGameID running = GetRunningGameID();
     const std::string front = DescribeWindowInFront();
-    char line[512];
-    std::snprintf(line, sizeof(line),
-                  "game %llu (running %llu), whole screen %d, group %u %s%s for app %u, game pid %u%s%s; guests: %s",
-                  (unsigned long long)m_sessionGame, (unsigned long long)running.ToUint64(),
-                  (int)rcm->BStreamingDesktopToRemotePlayTogetherEnabled(), m_groupID,
-                  kGroupStates[(int)m_groupState < 4 ? (int)m_groupState : 0],
-                  m_groupForNoGame ? " (the group for no game)" : "", (unsigned)m_groupAppID, m_gamePID,
-                  front.empty() ? "" : ", in front: ", front.c_str(), guests.c_str());
+    const std::string line =
+        "game " + std::to_string((unsigned long long)m_sessionGame) + " (running " +
+        std::to_string((unsigned long long)running.ToUint64()) + "), whole screen " +
+        std::to_string((int)rcm->BStreamingDesktopToRemotePlayTogetherEnabled()) + ", group " + std::to_string(m_groupID) +
+        " " + kGroupStates[(int)m_groupState < 4 ? (int)m_groupState : 0] +
+        (m_groupForNoGame ? " (the group for no game)" : "") + " for app " + std::to_string((unsigned)m_groupAppID) +
+        ", game pid " + std::to_string(m_gamePID) + (front.empty() ? std::string() : ", in front: " + front) +
+        "; guests: " + guests;
     if (m_lastInputState != line)
     {
         m_lastInputState = line;
-        clientvt::Log("[rp] input check: %s\n", line);
+        clientvt::Log("[rp] input check: %s\n", line.c_str());
     }
 }
 
