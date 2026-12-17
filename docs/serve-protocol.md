@@ -47,4 +47,4 @@ If it can't start, one line and exit code 1:
 - `{"event":"invite","steamid":"<string>","guest":<n>,"result":"failed","code":<ERemoteClientLaunchResult>,"message":"<why>"}`
 - `{"event":"joined","key":"...","steamid":"...","name":"..."}` / `{"event":"left","key":"...","steamid":"...","name":"..."}`
 - `{"event":"notice","message":"..."}` (e.g. "The game closed, so the session ended.")
-- `{"event":"group-failed","message":"..."}` (Steam made no Remote Play group; the invite is sent anyway, guests may only watch)
+- `{"event":"group-failed","message":"..."}` (Steam didn't make the game's Remote Play group within ~10 s; the invite is sent anyway, in the group for no game if Steam made that one, and guests may only watch)

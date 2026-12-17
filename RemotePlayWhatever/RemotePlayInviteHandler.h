@@ -66,14 +66,15 @@ public:
     // blocks the UI). Cheap no-op when there's nothing pending.
     void GroupTick();
 
-    // If Steam won't create a Remote Play Together group, the invite can only
-    // fall back to stock RPW's default group, where guests can usually watch
+    // If Steam doesn't make the game's Remote Play Together group within ~10s,
+    // the invite can only fall back to the group for no game (or, if Steam made
+    // none at all, stock RPW's default group), where guests can usually watch
     // but not play. The UI asks the host what to do; command-line (one-shot)
     // mode sends anyway, like stock RPW did.
     bool HasGroupFailure() const { return m_groupState == GroupFailed && !m_pending.empty(); }
     void ResolveGroupFailure(bool sendAnyway);
-    // No one to ask (command line, --serve): if Steam won't create a group,
-    // send anyway, like stock RPW did. GroupFallbacks counts those.
+    // No one to ask (command line, --serve): if Steam doesn't make the game's
+    // group, send anyway (see above). GroupFallbacks counts those.
     void SetAutoFallback(bool sendAnyway) { m_autoFallback = sendAnyway; }
     uint32 GroupFallbacks() const { return m_groupFallbacks; }
     // Command-line (one-shot) runs never disband a group they find, since the
@@ -208,7 +209,7 @@ private:
 
     EGroupState m_groupState;
     AppId_t m_groupAppID;       // the game the current group was set up for
-    bool m_groupForNoGame;      // Steam made no group for the game, so it's the group for no game
+    bool m_groupForNoGame;      // Steam made no group for the game, and the invites were sent anyway in the group for no game
     int m_groupTicks;
     bool m_autoFallback;
     uint32 m_groupFallbacks;

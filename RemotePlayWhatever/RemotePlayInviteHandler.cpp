@@ -246,22 +246,18 @@ void RemotePlayInviteHandler::GroupTick()
     if (m_groupState == GroupWaiting)
     {
         CRemoteClientManagerByName* rcm = GClientContext()->RemoteClientManager();
-        // Polling settles it. The game's own group is wanted; after ~3s with no
-        // group at all, settle for the group for no game, like before (guests
-        // can join it, but it's outside the overlay's menu).
-        uint32 g = LiveGroup(rcm);
-        const bool tiedToGame = g != 0;
-        const bool linked = g && GroupLinkedToGame(rcm, g);
-        if (!g && m_groupAppID && m_groupTicks >= 15)
-        {
-            g = rcm->GetLocalRemotePlayTogetherGroupID(0);
-            m_groupForNoGame = g != 0;
-        }
+        // Polling settles it. Only the game's own group is ready for play: in
+        // the group for no game a guest's mouse movement never reaches the
+        // game, so for a game's invite that one is only a fallback, which the
+        // host is asked about (GroupFailed) once Steam has had ~10s to make
+        // the game's. (A session for no game, app 0, wants that group.)
+        const uint32 g = LiveGroup(rcm);
         if (g)
         {
-            clientvt::Log("[rp] group ready after %d ticks: group=%u tiedToGame=%d linkedToProcess=%d"
+            // (A fallback the host sends anyway in is logged with tiedToGame=0.)
+            clientvt::Log("[rp] group ready after %d ticks: group=%u tiedToGame=1 linkedToProcess=%d"
                           " (local(app)=%u forOverlayPID=%u local(0)=%u)\n",
-                          m_groupTicks, g, (int)tiedToGame, (int)linked,
+                          m_groupTicks, g, (int)GroupLinkedToGame(rcm, g),
                           rcm->GetLocalRemotePlayTogetherGroupID(m_groupAppID),
                           m_gamePID ? rcm->GetRemotePlayTogetherGroupIDForOverlayPID(m_gamePID) : 0,
                           rcm->GetLocalRemotePlayTogetherGroupID(0));
@@ -277,20 +273,20 @@ void RemotePlayInviteHandler::GroupTick()
                 bool created = rcm->BCreateRemotePlayGroup(m_groupAppID);
                 clientvt::Log("[rp] BCreateRemotePlayGroup(app %u) -> %d\n", (unsigned)m_groupAppID, (int)created);
             }
-            // Still no group for the game: ask for the group for no game, which
-            // the session settles for (see above), like before.
+            // Still no group for the game: have the group for no game made, so
+            // that if the host sends anyway, the invite goes into a real group.
             if (m_groupAppID && (m_groupTicks == 15 || m_groupTicks == 25))
             {
                 bool created = rcm->BCreateRemotePlayGroup(0);
                 clientvt::Log("[rp] BCreateRemotePlayGroup(app 0) -> %d\n", (int)created);
             }
-            if (m_groupTicks >= 50)                        // ~10s and still no group
+            if (m_groupTicks >= 50)                        // ~10s and still no group for the game
             {
+                clientvt::Log("[rp] no group for app %u after %d ticks (local(0)=%u)\n", (unsigned)m_groupAppID,
+                              m_groupTicks, rcm->GetLocalRemotePlayTogetherGroupID(0));
                 m_groupState = GroupFailed;
                 if (m_autoFallback)
                 {
-                    std::cout << "Warning: Steam didn't create a Remote Play Together group; "
-                                 "inviting anyway (guests may only be able to watch)." << std::endl;
                     ResolveGroupFailure(true);
                 }
             }
@@ -750,10 +746,36 @@ void RemotePlayInviteHandler::ResolveGroupFailure(bool sendAnyway)
 
     if (sendAnyway)
     {
-        // Stock RPW behaviour: invite with the default group id.
-        m_groupID = 1;
+        CRemoteClientManagerByName* rcm = GClientContext()->RemoteClientManager();
+        // Steam may have made the game's group while the host was being asked.
+        uint32 g = LiveGroup(rcm);
+        if (g)
+        {
+            clientvt::Log("[rp] group ready after %d ticks: group=%u tiedToGame=1 (it turned up while asking)\n",
+                          m_groupTicks, g);
+        }
+        else
+        {
+            // The fallback: the group for no game, which Steam was asked for
+            // while waiting (guests can join it, but may only be able to
+            // watch), or stock RPW's default group if Steam made none at all.
+            g = m_groupAppID ? rcm->GetLocalRemotePlayTogetherGroupID(0) : 0;
+            m_groupForNoGame = g != 0;
+            if (!g)
+            {
+                g = 1;
+            }
+            clientvt::Log("[rp] group ready after %d ticks: group=%u tiedToGame=0 (sent anyway, in %s)\n",
+                          m_groupTicks, g, m_groupForNoGame ? "the group for no game" : "stock RPW's default group");
+            if (m_autoFallback)
+            {
+                std::cout << "Warning: Steam didn't set up a Remote Play Together group for this game; "
+                             "inviting anyway (guests may only be able to watch)." << std::endl;
+            }
+            ++m_groupFallbacks;
+        }
+        m_groupID = g;
         m_groupState = GroupReady;
-        ++m_groupFallbacks;
     }
     else
     {
