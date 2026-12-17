@@ -786,9 +786,16 @@ void RemotePlayInviteHandler::ApplyGuest(const ConnectedGuest& g)
                   (unsigned long long)g.player.m_playerID.ConvertToUint64(), g.player.m_unGuestID,
                   g.player.m_unOverlayPIDGroupID, (int)g.wantKbd, (int)g.wantMouse, (int)g.wantCtrl);
     CRemoteClientManagerByName* rcm = GClientContext()->RemoteClientManager();
-    rcm->SetPerUserKeyboardInputEnabled(g.player, g.wantKbd);
-    rcm->SetPerUserMouseInputEnabled(g.player, g.wantMouse);
-    rcm->SetPerUserControllerInputEnabled(g.player, g.wantCtrl);
+    const bool kbd = rcm->SetPerUserKeyboardInputEnabled(g.player, g.wantKbd);
+    const bool mouse = rcm->SetPerUserMouseInputEnabled(g.player, g.wantMouse);
+    const bool ctrl = rcm->SetPerUserControllerInputEnabled(g.player, g.wantCtrl);
+    // The line above is what the host chose. A setting this Steam has no
+    // function for never reached Steam, so it isn't on (or off) in Steam.
+    if (!kbd || !mouse || !ctrl)
+    {
+        clientvt::Log("[rp] set input NOT sent to Steam (this Steam has no function for it):%s%s%s\n",
+                      kbd ? "" : " keyboard", mouse ? "" : " mouse", ctrl ? "" : " controller");
+    }
 }
 
 void RemotePlayInviteHandler::GrantControlTick()

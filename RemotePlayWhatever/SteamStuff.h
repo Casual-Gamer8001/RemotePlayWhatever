@@ -103,26 +103,34 @@ public:
     }
     // These take the 40-byte RemotePlayPlayer_t by value (passed by hidden
     // pointer per the x64 ABI) — NOT (group,guest) ints, which crashes.
-    void SetPerUserKeyboardInputEnabled(RemotePlayPlayer_t player, bool enabled)
+    // Each returns whether the setting went to Steam: false when this Steam
+    // doesn't have the method, so the guest keeps whatever Steam gave them.
+    bool SetPerUserKeyboardInputEnabled(RemotePlayPlayer_t player, bool enabled)
     {
-        if (Has("SetPerUserKeyboardInputEnabled"))
+        if (!Has("SetPerUserKeyboardInputEnabled"))
         {
-            Invoke<void>("SetPerUserKeyboardInputEnabled", player, enabled);
+            return false;
         }
+        Invoke<void>("SetPerUserKeyboardInputEnabled", player, enabled);
+        return true;
     }
-    void SetPerUserMouseInputEnabled(RemotePlayPlayer_t player, bool enabled)
+    bool SetPerUserMouseInputEnabled(RemotePlayPlayer_t player, bool enabled)
     {
-        if (Has("SetPerUserMouseInputEnabled"))
+        if (!Has("SetPerUserMouseInputEnabled"))
         {
-            Invoke<void>("SetPerUserMouseInputEnabled", player, enabled);
+            return false;
         }
+        Invoke<void>("SetPerUserMouseInputEnabled", player, enabled);
+        return true;
     }
-    void SetPerUserControllerInputEnabled(RemotePlayPlayer_t player, bool enabled)
+    bool SetPerUserControllerInputEnabled(RemotePlayPlayer_t player, bool enabled)
     {
-        if (Has("SetPerUserControllerInputEnabled"))
+        if (!Has("SetPerUserControllerInputEnabled"))
         {
-            Invoke<void>("SetPerUserControllerInputEnabled", player, enabled);
+            return false;
         }
+        Invoke<void>("SetPerUserControllerInputEnabled", player, enabled);
+        return true;
     }
     void DisbandRemotePlayTogetherGroup(uint32 group)
     {
