@@ -115,6 +115,11 @@ FriendsListFrame::FriendsListFrame(RemotePlayInviteHandler* handler):
     m_gamesCheckedAt(0),
     m_startingGame(0),
     m_startingSince(0),
+    m_screenHintCard(nullptr),
+    m_screenHintText(nullptr),
+    m_screenHintButton(nullptr),
+    m_programAfterScreenGame(0),
+    m_programAfterScreenSince(0),
     m_search(nullptr),
     m_friendsListContainer(nullptr),
     m_friendsListSizer(nullptr),
@@ -1157,6 +1162,26 @@ void FriendsListFrame::BuildSessionCard(wxSizer* sizer)
     buttons->Add(m_endButton, 1, wxLEFT, FromDIP(8));
     content->Add(buttons, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, pad);
 
+    // While Share my screen is offered or on: what it means for guests (no
+    // sound, the Steam Link app's desktop controls), and a way to start the
+    // game through Steam instead (UpdateStatus).
+    m_screenHintCard = new Card(m_gameCard, &Ui::kInfoBg, nullptr, 6);
+    wxBoxSizer* hint = new wxBoxSizer(wxVERTICAL);
+    m_screenHintText = new WrapLabel(m_screenHintCard);
+    m_screenHintText->SetFont(GetFont().Scaled(0.92f));
+    Ui::SetColours(m_screenHintText, nullptr, &Ui::kInfoText);
+    hint->Add(m_screenHintText, 0, wxEXPAND);
+    m_screenHintButton = new FlatButton(m_screenHintCard, "Play a program that isn't in Steam instead...",
+                                        FlatButton::Link);
+    m_screenHintButton->SetToolTip("Stop sharing your screen and pick your game's or emulator's program file: Steam "
+                                   "starts it like a non-Steam game and shares it as the game, not as your screen.");
+    m_screenHintButton->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { CallAfter([this]() { PlayProgramInstead(); }); });
+    m_screenHintButton->Hide();
+    hint->Add(m_screenHintButton, 0, wxTOP, FromDIP(4));
+    m_screenHintCard->Content()->Add(hint, 0, wxEXPAND | wxALL, FromDIP(8));
+    content->Add(m_screenHintCard, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, pad);
+    m_screenHintCard->Hide();
+
     // Invites nobody has used yet, each with a Cancel button (RefreshWaitingInvites).
     m_waitingSizer = new wxBoxSizer(wxVERTICAL);
     content->Add(m_waitingSizer, 0, wxEXPAND | wxLEFT | wxRIGHT, pad);
@@ -1640,11 +1665,32 @@ void FriendsListFrame::UpdateStatus()
     m_screenButton->Enable(!screenStarting && !programStarting);
     const wxString screenTip = ourScreen ? wxString("Stop sharing your screen (Steam stops the placeholder game).") :
         wxString("For a game Steam doesn't run (from the Xbox app, Epic, ...): Steam starts a placeholder game so "
-                 "Remote Play can share your whole screen. Start your game yourself afterwards. Guests won't hear "
-                 "it: Steam only sends them the sound of a game it started.");
+                 "Remote Play can share your whole screen. Start your game yourself afterwards.");
     if (m_screenButton->GetToolTipText() != screenTip)
     {
         m_screenButton->SetToolTip(screenTip);
+    }
+    // Share my screen against starting the game through Steam: what it means
+    // for guests, said where it's offered, and while it's on.
+    wxString hint;
+    if (ourScreen || screenStarting)
+    {
+        hint = "Steam Link may show desktop controls. For gamepad touch controls, launch the game through Steam.";
+    }
+    else if (showScreen)
+    {
+        hint = "Share my screen is for games Steam can't start: guests won't hear the game, and Steam Link may show "
+               "them desktop controls instead of a gamepad. Start your game through Steam whenever you can.";
+    }
+    // Switching only before anyone is invited: it ends what's shared.
+    const bool hintButton = ourScreen && !session && m_programAfterScreenSince == 0 && ProgramLauncher::Available();
+    if (m_screenHintCard->IsShown() != !hint.empty() || m_screenHintButton->IsShown() != hintButton ||
+        m_screenHintText->GetLabel() != hint)
+    {
+        m_screenHintText->SetLabel(hint);
+        m_screenHintButton->Show(hintButton);
+        m_screenHintCard->Show(!hint.empty());
+        relayout = true;
     }
     // Menu items are greyed or not as the session goes (a menu item's
     // shortcut, or a command for it, does nothing while it's greyed), not
@@ -1972,6 +2018,38 @@ void FriendsListFrame::ToggleScreenShare()
     UpdateStatus();
 }
 
+void FriendsListFrame::PlayProgramInstead()
+{
+    if (!ScreenShare::Active() || m_pRemoteInvite->IsSessionActive() || m_programAfterScreenSince != 0)
+    {
+        return;
+    }
+    ProgramLauncher::Program program;
+    if (!AskForProgram(this, program, false))
+    {
+        return;
+    }
+    // Ctrl+Alt+L may have made a link while the dialog was open.
+    if (m_pRemoteInvite->IsSessionActive())
+    {
+        ShowNotice("Your screen is still shared: someone was invited meanwhile. End the session first, then play "
+                   "the program.", NoticeWarning);
+        return;
+    }
+    if (!ScreenShare::Active())
+    {
+        StartProgram(program);      // the screen share stopped meanwhile
+        return;
+    }
+    // While the screen share's stand-in runs, it's the game Steam runs, so
+    // it stops first; the program starts once Steam has seen that (OnTick).
+    m_programAfterScreenGame = GetRunningGameID().ToUint64();
+    ScreenShare::Stop();
+    m_programAfterScreen = program;
+    m_programAfterScreenSince = wxGetLocalTimeMillis();
+    ShowNotice("Stopping screen sharing, then Steam starts " + program.name + ".", NoticeInfo);
+}
+
 void FriendsListFrame::ShowNotice(const wxString& text, NoticeKind kind)
 {
     m_notice = text;
@@ -2212,6 +2290,24 @@ void FriendsListFrame::OnTick(wxTimerEvent&)
         m_startingGame = 0;
         ShowNotice("Steam didn't start " + ProgramLauncher::Name() +
                    ". Check that the program starts when you open it yourself, or restart Steam.", NoticeWarning);
+    }
+    // Play a program instead of sharing the screen: once Steam no longer runs
+    // the screen share's stand-in, the program starts (StartProgram says so
+    // if another game is running by then).
+    if (m_programAfterScreenSince != 0)
+    {
+        const CGameID running = GetRunningGameID();
+        if (!running.IsValid() || running.ToUint64() != m_programAfterScreenGame)
+        {
+            m_programAfterScreenSince = 0;
+            StartProgram(m_programAfterScreen);
+        }
+        else if (wxGetLocalTimeMillis() - m_programAfterScreenSince > 30000)
+        {
+            m_programAfterScreenSince = 0;
+            ShowNotice("Steam didn't stop the screen share, so " + m_programAfterScreen.name +
+                       " wasn't started. Restart Steam, then play it.", NoticeWarning);
+        }
     }
     UpdateGuestNotices();
     UpdateStatus();

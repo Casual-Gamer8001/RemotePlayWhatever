@@ -137,6 +137,11 @@ private:
     void CreateGuestLink();
     // Share my screen (for a game Steam doesn't run), or stop it again.
     void ToggleScreenShare();
+    // Play a program that isn't in Steam instead of sharing the screen
+    // (offered while the screen is shared and nobody is invited yet): asks
+    // for the program, stops the screen share, and the program starts once
+    // Steam has seen that stop (OnTick).
+    void PlayProgramInstead();
 
     RemotePlayInviteHandler* m_pRemoteInvite;
     wxPanel* m_body;
@@ -174,6 +179,19 @@ private:
     unsigned long long m_startingGame;  // a game just started from the list (CGameID or a program's key, 0 = none)
     wxString m_startingName;
     wxLongLong m_startingSince;
+    // Under the buttons, while Share my screen is offered or on: what it
+    // means for guests, so it's a clear choice against starting the game
+    // through Steam, and (screen shared, nobody invited) a way to do that.
+    Card* m_screenHintCard;
+    WrapLabel* m_screenHintText;
+    FlatButton* m_screenHintButton;
+    // The program PlayProgramInstead starts once the screen share's stand-in
+    // (this CGameID) has stopped, and since when it's waited for that (0 =
+    // not waiting). The stand-in is known by its id: Share my screen forgets
+    // it 15 s after stopping it, even if Steam still runs it.
+    ProgramLauncher::Program m_programAfterScreen;
+    unsigned long long m_programAfterScreenGame;
+    wxLongLong m_programAfterScreenSince;
 
     // Friends list.
     SearchBox* m_search;
