@@ -117,17 +117,29 @@ namespace clientvt
     }
 
     // A log is meant to be attached to a public bug report, so two things are
-    // taken out of every line first: guest links (Steam's are s.team/p/<code>,
-    // and a link lets anyone into the session while it's on) and the user's
-    // own folder (its name is often the user's name). `homes` are that folder
-    // the ways it may be written; slashes and letter case don't matter.
+    // taken out of every line first: guest links (Steam's are
+    // https://s.team/remoteplay/connect/<code>, and a link lets anyone into the
+    // session while it's on; the code of any s.team link is hidden, the kind
+    // of link stays) and the user's own folder (its name is often the user's
+    // name). `homes` are that folder the ways it may be written; slashes and
+    // letter case don't matter.
     inline std::string ScrubLogLine(std::string line, const std::vector<std::string>& homes, const char* homeName)
     {
-        static const char kLink[] = "s.team/p/";
+        static const char kSite[] = "s.team/";
+        static const char* const kKinds[] = { "remoteplay/connect/", "p/" };
         static const char kHidden[] = "<hidden>";
-        for (size_t at = line.find(kLink); at != std::string::npos; at = line.find(kLink, at))
+        for (size_t at = line.find(kSite); at != std::string::npos; at = line.find(kSite, at))
         {
-            const size_t code = at + sizeof(kLink) - 1;
+            size_t code = at + sizeof(kSite) - 1;
+            for (size_t k = 0; k < sizeof(kKinds) / sizeof(kKinds[0]); ++k)
+            {
+                const size_t n = std::strlen(kKinds[k]);
+                if (line.compare(code, n, kKinds[k]) == 0)
+                {
+                    code += n;
+                    break;
+                }
+            }
             size_t end = code;
             while (end < line.size() &&
                    (std::isalnum((unsigned char)line[end]) || line[end] == '-' || line[end] == '_' || line[end] == '/'))

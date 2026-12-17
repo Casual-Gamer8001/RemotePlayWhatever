@@ -58,13 +58,20 @@ CA_FILES = ("/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem", "/etc/pki
 # so on stderr, "Unknown long option 'serve'" and then the usage text, and exits (code 255).
 TOO_OLD = "too-old"
 TOO_OLD_MESSAGE = "This Remote Play Whatever is too old for the plugin. Select Update to get the newest one."
-# Steam's guest links (s.team/p/<code>) let anyone in while the session is on, and Decky's log is
-# shared in bug reports, so a link's code is left out of everything logged.
-GUEST_LINK_CODE = re.compile(r"(s\.team/p/)[A-Za-z0-9_/-]+")
+# Steam's guest links (https://s.team/remoteplay/connect/<code>) let anyone in while the session is
+# on, and Decky's log is shared in bug reports, so the code of any s.team link is left out of
+# everything logged (the kind of link stays).
+GUEST_LINK = re.compile(r"s\.team/([A-Za-z0-9_/-]*)")
+GUEST_LINK_KINDS = ("remoteplay/connect/", "p/")
 
 
 def _hide_links(text: str) -> str:
-    return GUEST_LINK_CODE.sub(r"\1<hidden>", text)
+    def hide(match: "re.Match[str]") -> str:
+        path = match.group(1)
+        kind = next((k for k in GUEST_LINK_KINDS if path.startswith(k)), "")
+        return "s.team/" + kind + ("<hidden>" if len(path) > len(kind) else "")
+
+    return GUEST_LINK.sub(hide, text)
 UNKNOWN_SERVE = re.compile(r"unknown (long )?option.*\bserve\b", re.IGNORECASE)
 USAGE_LINE = re.compile(r"^\s*usage:|^\s+(-\w, )?--[a-z][\w-]*", re.IGNORECASE)
 

@@ -166,7 +166,7 @@ while True:
             out(event="invite", steamid=sid, result="failed", code=2, message="Steam refused the invite.")
             continue
         made += 1
-        url = "https://s.team/p/FAKE-%d" % made
+        url = "https://s.team/remoteplay/connect/FAKE-%d" % made
         session = True
         out(event="invite", steamid=sid, guest=made, result="ok", url=url)
         if sid == ALICE:  # she accepts at once
@@ -396,11 +396,11 @@ class SessionTests(Case):
         # A guest link
         result = await plugin.create_link()
         self.assertTrue(result["ok"], result)
-        self.assertEqual(result["url"], "https://s.team/p/FAKE-1")
-        self.assertEqual(result["state"]["link"], "https://s.team/p/FAKE-1")
+        self.assertEqual(result["url"], "https://s.team/remoteplay/connect/FAKE-1")
+        self.assertEqual(result["state"]["link"], "https://s.team/remoteplay/connect/FAKE-1")
         await self.until(lambda: plugin._status["waiting"], "the link in the status")
         self.assertEqual(plugin._status["waiting"],
-                         [{"steamid": "0", "guest": 1, "name": "", "link": "https://s.team/p/FAKE-1"}])
+                         [{"steamid": "0", "guest": 1, "name": "", "link": "https://s.team/remoteplay/connect/FAKE-1"}])
         self.assertTrue(plugin._status["session"])
         self.assertTrue(plugin._status["screen"])
 
@@ -543,6 +543,11 @@ class SessionTests(Case):
     async def test_guest_links_are_left_out_of_the_log(self):
         self.assertEqual(main._hide_links('{"url": "https://s.team/p/ABCD-EFGH/IJKLMNOP"} s.team/p/Q_1 s.team/p/'),
                          '{"url": "https://s.team/p/<hidden>"} s.team/p/<hidden> s.team/p/')
+        # The form Steam's guest links have, and any other s.team link.
+        self.assertEqual(main._hide_links("url=https://s.team/remoteplay/connect/Nja99p s.team/remoteplay/connect/ "
+                                          "s.team/xyz/AB12 s.team/"),
+                         "url=https://s.team/remoteplay/connect/<hidden> s.team/remoteplay/connect/ "
+                         "s.team/<hidden> s.team/")
         records = []
         handler = logging.Handler()
         handler.emit = records.append
@@ -552,8 +557,9 @@ class SessionTests(Case):
         try:
             self.assertTrue((await self.plugin.start())["ok"])
             result = await self.plugin.create_link()
-            self.assertEqual(result["url"], "https://s.team/p/FAKE-1")  # the panel still gets the link
-            await self.until(lambda: any("s.team/p/<hidden>" in r.getMessage() for r in records), "the link event logged")
+            self.assertEqual(result["url"], "https://s.team/remoteplay/connect/FAKE-1")  # the panel still gets the link
+            await self.until(lambda: any("s.team/remoteplay/connect/<hidden>" in r.getMessage() for r in records),
+                             "the link event logged")
         finally:
             decky.logger.removeHandler(handler)
             decky.logger.setLevel(level)
