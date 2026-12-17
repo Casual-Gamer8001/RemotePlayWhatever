@@ -192,7 +192,8 @@ private:
     struct PendingInvite { CSteamID invitee; AppId_t appID; bool asLink; };
 
     // The group Steam keeps for this host and the session's game, or 0 if
-    // there's none yet.
+    // there's none yet. For a non-Steam game Steam started, a group Steam ties
+    // to the game's process comes first.
     uint32 LiveGroup(class CRemoteClientManagerByName* rcm) const;
     // Whether Steam has linked the group to the game's process (the overlay
     // finds the game's group through that link).
@@ -210,6 +211,9 @@ private:
     EGroupState m_groupState;
     AppId_t m_groupAppID;       // the game the current group was set up for
     bool m_groupForNoGame;      // Steam made no group for the game, and the invites were sent anyway in the group for no game
+    // The session's game is a non-Steam game Steam started (from the library
+    // or with Play a program), not Share my screen's stand-in (see LiveGroup).
+    bool m_shortcutGame;
     int m_groupTicks;
     bool m_autoFallback;
     uint32 m_groupFallbacks;

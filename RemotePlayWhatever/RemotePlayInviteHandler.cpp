@@ -6,6 +6,7 @@
 #include "RemotePlayInviteHandler.h"
 #include "UiHelpers.h"
 #include "GameProcess.h"
+#include "ScreenShare.h"
 
 // Made-up guests of throwaway test builds have this streaming session, which
 // Steam never uses.
@@ -26,6 +27,22 @@ static void ShowSteamPanel(CRemoteClientManagerByName* rcm, AppId_t appID)
     }
 }
 
+// What a session for this game shares, for the debug log: a Steam game, a
+// non-Steam game Steam started, Share my screen's stand-in, or the whole
+// screen for a Steam game run as a non-Steam one (--appid).
+static const char* TargetName(CGameID game, AppId_t nonSteamAppID)
+{
+    if (game.IsSteamApp() && game.AppID() != nonSteamAppID)
+    {
+        return "steam-game";
+    }
+    if (ScreenShare::IsOurs(game))
+    {
+        return "share-my-screen";
+    }
+    return game.IsShortcut() ? "non-steam-game" : "desktop";
+}
+
 RemotePlayInviteHandler::RemotePlayInviteHandler() :
     m_enabledDesktopStreaming(false),
     m_remoteGuestID(1),
@@ -38,6 +55,7 @@ RemotePlayInviteHandler::RemotePlayInviteHandler() :
     m_groupState(GroupNone),
     m_groupAppID(0),
     m_groupForNoGame(false),
+    m_shortcutGame(false),
     m_groupTicks(0),
     m_autoFallback(false),
     m_groupFallbacks(0),
@@ -73,10 +91,23 @@ CSteamID RemotePlayInviteHandler::GuestLinkInvitee()
 
 uint32 RemotePlayInviteHandler::LiveGroup(CRemoteClientManagerByName* rcm) const
 {
+    // A non-Steam game Steam started: a group Steam ties to the game's own
+    // process comes first. The group the session asks Steam for is the one for
+    // the app non-Steam games are shared as (--appid, by default none: the
+    // group for no game), which isn't the game's. Where the process isn't
+    // known (not found, or not Windows), there's nothing to check.
+    if (m_shortcutGame && m_gamePID)
+    {
+        const uint32 forProcess = rcm->GetRemotePlayTogetherGroupIDForOverlayPID(m_gamePID);
+        if (forProcess)
+        {
+            return forProcess;
+        }
+    }
     // The group Steam keeps for this host and game, or else the one it ties to
     // the game's process.
     uint32 g = rcm->GetLocalRemotePlayTogetherGroupID(m_groupAppID);
-    if (!g && m_gamePID)
+    if (!g && m_gamePID && !m_shortcutGame)
     {
         g = rcm->GetRemotePlayTogetherGroupIDForOverlayPID(m_gamePID);
     }
@@ -107,7 +138,9 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
         return;
     }
 
-    bool desktop = !(gameID.IsSteamApp() && gameID.AppID() != m_nonsteamAppID);
+    const bool steamGame = gameID.IsSteamApp() && gameID.AppID() != m_nonsteamAppID;
+    const bool screenShare = ScreenShare::IsOurs(gameID);
+    const bool desktop = !steamGame;
     AppId_t appID = desktop ? m_nonsteamAppID : gameID.AppID();
 
     // Leftovers from a session for a game that has since closed or changed.
@@ -117,6 +150,11 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
     }
     m_sessionGame = gameID.ToUint64();
     m_sessionGameGoneTicks = 0;
+    // A non-Steam game Steam started (from the library, or with Play a
+    // program) runs in a process of its own, unlike Share my screen's
+    // stand-in. The whole screen is shared for both, but for the game a group
+    // Steam ties to its process is preferred (see LiveGroup).
+    m_shortcutGame = gameID.IsShortcut() && !screenShare;
 
     CRemoteClientManagerByName* rcm = GClientContext()->RemoteClientManager();
 
@@ -140,10 +178,11 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
     }
     if (clientvt::DebugEnabled())
     {
-        clientvt::Log("[rp] invite requested: invitee=%llu friend=%d game=%llu app=%u desktop=%d overlayPID=%u"
+        clientvt::Log("[rp] invite requested: invitee=%llu friend=%d game=%llu target=%s app=%u desktop=%d overlayPID=%u"
                       " | groups: forOverlayPID=%u local(0)=%u local(app)=%u\n",
                       (unsigned long long)invitee.ConvertToUint64(), (int)(invitee.GetAccountID() != 0),
-                      (unsigned long long)gameID.ToUint64(), (unsigned)appID, (int)desktop, m_gamePID,
+                      (unsigned long long)gameID.ToUint64(), TargetName(gameID, m_nonsteamAppID),
+                      (unsigned)appID, (int)desktop, m_gamePID,
                       m_gamePID ? rcm->GetRemotePlayTogetherGroupIDForOverlayPID(m_gamePID) : 0,
                       rcm->GetLocalRemotePlayTogetherGroupID(0),
                       appID ? rcm->GetLocalRemotePlayTogetherGroupID(appID) : 0);
@@ -432,6 +471,7 @@ void RemotePlayInviteHandler::ResetSession()
     m_remoteGuestID = 1;
     m_groupState = GroupNone;
     m_groupForNoGame = false;
+    m_shortcutGame = false;
     m_pending.clear();
     m_invited.clear();
     m_guests.clear();
@@ -723,7 +763,8 @@ void RemotePlayInviteHandler::LogInputState()
     const CGameID running = GetRunningGameID();
     const std::string front = DescribeWindowInFront();
     const std::string line =
-        "game " + std::to_string((unsigned long long)m_sessionGame) + " (running " +
+        "game " + std::to_string((unsigned long long)m_sessionGame) + " (" +
+        TargetName(CGameID((uint64)m_sessionGame), m_nonsteamAppID) + ", running " +
         std::to_string((unsigned long long)running.ToUint64()) + "), whole screen " +
         std::to_string((int)rcm->BStreamingDesktopToRemotePlayTogetherEnabled()) + ", group " + std::to_string(m_groupID) +
         " " + kGroupStates[(int)m_groupState < 4 ? (int)m_groupState : 0] +
