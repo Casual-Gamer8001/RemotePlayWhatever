@@ -1551,16 +1551,13 @@ void FriendsListFrame::UpdateStatus()
     }
     else
     {
-        // TEST ONLY: with RPW_GAME_ONLY a non-Steam game is shared just as
-        // the game (SharesWholeScreen).
-        const bool wholeScreen = hasGame && m_pRemoteInvite->SharesWholeScreen(game);
         state = "Ready to share";
-        detail = wholeScreen ? "Not a Steam game: guests see your whole screen when it isn't in front"
-                             : "Only the game will be shared, not your screen";
-        detailColour = wholeScreen ? &Ui::kWarnText : &Ui::kTextSecondary;
+        detail = nonSteam ? "Not a Steam game: guests see your whole screen when it isn't in front"
+                          : "Only the game will be shared, not your screen";
+        detailColour = nonSteam ? &Ui::kWarnText : &Ui::kTextSecondary;
         dot = Ui::kGood;
         trayText = "Ready to share: " + gameInText +
-                   (wholeScreen ? " (not a Steam game: guests see your whole screen when it isn't in front)" : "");
+                   (nonSteam ? " (not a Steam game: guests see your whole screen when it isn't in front)" : "");
     }
     if (!m_notice.empty())
     {
@@ -2660,7 +2657,7 @@ bool FriendsListFrame::ReadyToInvite()
 bool FriendsListFrame::ConfirmScreenSharing()
 {
     const CGameID game = GetRunningGameID();
-    if (!m_pRemoteInvite->SharesWholeScreen(game))
+    if (game.IsSteamApp() && game.AppID() != m_pRemoteInvite->GetNonSteamAppID())
     {
         return true;
     }
@@ -2809,7 +2806,7 @@ void FriendsListFrame::OnGuestLinkHotKey()
     // A non-Steam game shares the whole screen; that needs a yes in the main
     // window first (after that, the shortcut works for it too), unless it was
     // OK'd for good.
-    const bool desktop = m_pRemoteInvite->SharesWholeScreen(game);
+    const bool desktop = !(game.IsSteamApp() && game.AppID() != m_pRemoteInvite->GetNonSteamAppID());
     if (desktop && !m_pRemoteInvite->IsSharingDesktop() && !WholeScreenAllowed(WholeScreenKey(game)))
     {
         Announce("Create this link in Remote Play Whatever",

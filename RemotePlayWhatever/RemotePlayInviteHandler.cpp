@@ -43,28 +43,6 @@ static const char* TargetName(CGameID game, AppId_t nonSteamAppID)
     return game.IsShortcut() ? "non-steam-game" : "desktop";
 }
 
-// TEST ONLY (Linux sound, fork issue #5): with RPW_GAME_ONLY set, a non-Steam
-// game Steam started is shared like a Steam game, just the game, not the whole
-// screen. 1: in the group for no game, as now; 2: in a group for the game's own
-// shortcut ID. 0 (unset): the whole screen, as before.
-static int GameOnlyMode()
-{
-    static const int mode = []() {
-        const char* v = std::getenv("RPW_GAME_ONLY");
-        return v ? std::atoi(v) : 0;
-    }();
-    return mode;
-}
-
-bool RemotePlayInviteHandler::SharesWholeScreen(CGameID game) const
-{
-    if (game.IsSteamApp() && game.AppID() != m_nonsteamAppID)
-    {
-        return false;
-    }
-    return !(GameOnlyMode() > 0 && game.IsShortcut() && !ScreenShare::IsOurs(game));
-}
-
 RemotePlayInviteHandler::RemotePlayInviteHandler() :
     m_enabledDesktopStreaming(false),
     m_remoteGuestID(1),
@@ -115,9 +93,10 @@ uint32 RemotePlayInviteHandler::LiveGroup(CRemoteClientManagerByName* rcm) const
 {
     // A non-Steam game Steam started: a group Steam ties to the game's own
     // process comes first. The group the session asks Steam for is the one for
-    // the app non-Steam games are shared as (--appid, by default none: the
-    // group for no game), which isn't the game's. Where the process isn't
-    // known (not found, or not Windows), there's nothing to check.
+    // the app non-Steam games are shared as (--appid; by default none, the
+    // group for no game, which isn't the game's), or on Linux the one for the
+    // game's own shortcut ID (see SendInvite). Where the process isn't known
+    // (not found, or not Windows), there's nothing to check.
     if (m_shortcutGame && m_gamePID)
     {
         const uint32 forProcess = rcm->GetRemotePlayTogetherGroupIDForOverlayPID(m_gamePID);
@@ -162,9 +141,21 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
 
     const bool steamGame = gameID.IsSteamApp() && gameID.AppID() != m_nonsteamAppID;
     const bool screenShare = ScreenShare::IsOurs(gameID);
-    const bool desktop = SharesWholeScreen(gameID);
-    AppId_t appID = steamGame ? gameID.AppID() :
-                    (!desktop && GameOnlyMode() == 2) ? (AppId_t)gameID.ModID() : m_nonsteamAppID;
+    const bool desktop = !steamGame;
+    AppId_t appID = desktop ? m_nonsteamAppID : gameID.AppID();
+#ifdef __linux__
+    // On Linux, Steam sends guests a game's sound only in a session for that
+    // game: shared as "no game", the whole screen came without any (fork issue
+    // #5). A non-Steam game Steam started has an ID of its own, its shortcut's,
+    // and in a group for that ID Steam treats it as the game: while it's in
+    // front guests see just the game and hear it, and the rest of the time
+    // the whole screen, as on Windows. (Not Share my screen's stand-in, which
+    // makes no sound, nor when --appid says what to share non-Steam games as.)
+    if (gameID.IsShortcut() && !screenShare && !m_nonsteamAppID)
+    {
+        appID = (AppId_t)gameID.ModID();
+    }
+#endif
 
     // Leftovers from a session for a game that has since closed or changed.
     if (m_sessionGame && m_sessionGame != gameID.ToUint64())
@@ -175,9 +166,8 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
     m_sessionGameGoneTicks = 0;
     // A non-Steam game Steam started (from the library, or with Play a
     // program) runs in a process of its own, unlike Share my screen's
-    // stand-in. The whole screen is shared for both (unless RPW_GAME_ONLY),
-    // but for the game a group Steam ties to its process is preferred (see
-    // LiveGroup).
+    // stand-in. The whole screen is shared for both, but for the game a group
+    // Steam ties to its process is preferred (see LiveGroup).
     m_shortcutGame = gameID.IsShortcut() && !screenShare;
 
     CRemoteClientManagerByName* rcm = GClientContext()->RemoteClientManager();
@@ -188,14 +178,6 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
     {
         rcm->SetStreamingDesktopToRemotePlayTogetherEnabled(true);
         m_enabledDesktopStreaming = true;
-    }
-    // TEST ONLY (RPW_GAME_ONLY): a non-Steam game shared just as the game
-    // mustn't find whole-screen sharing left on.
-    else if (!desktop && !steamGame && rcm->BStreamingDesktopToRemotePlayTogetherEnabled())
-    {
-        rcm->SetStreamingDesktopToRemotePlayTogetherEnabled(false);
-        m_enabledDesktopStreaming = false;
-        clientvt::Log("[rp] game only (RPW_GAME_ONLY=%d): whole-screen sharing turned off\n", GameOnlyMode());
     }
 
     // The game's process, which Steam's overlay looks its group up by (a second
@@ -240,7 +222,7 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
     PendingInvite pi;
     pi.invitee = invitee;
     pi.appID = appID;
-    pi.asLink = !steamGame && invitee.GetAccountID() != 0;
+    pi.asLink = desktop && invitee.GetAccountID() != 0;
     m_pending.push_back(pi);
 
     if (m_groupState == GroupNone)
@@ -1332,7 +1314,7 @@ void RemotePlayInviteHandler::OnRemotePlayInviteResult(RemotePlayInviteResult_t*
                 }
             }
         }
-        ShowSteamPanel(GClientContext()->RemoteClientManager(), GetRunningGameID().AppID());
+        ShowSteamPanel(GClientContext()->RemoteClientManager(), m_groupAppID);
     }
     else
     {

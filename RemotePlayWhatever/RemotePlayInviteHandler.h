@@ -96,11 +96,6 @@ public:
     // being shared for a non-Steam game.
     bool IsSessionActive() const;
     bool IsSharingDesktop() const { return m_enabledDesktopStreaming; }
-    // Whether a session for this game shares the whole screen: a game Steam
-    // doesn't run as a Steam game (a non-Steam game, Share my screen's
-    // stand-in, the --appid game). TEST ONLY: with RPW_GAME_ONLY set, a
-    // non-Steam game Steam started is shared just as the game.
-    bool SharesWholeScreen(CGameID game) const;
     // Disconnect everyone, cancel unanswered invites (so guest links stop
     // working) and stop sharing the screen. Safe to call when nothing is active.
     void EndSession();
