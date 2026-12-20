@@ -159,9 +159,21 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
     // the whole screen, as on Windows. (Not Share my screen's stand-in, which
     // makes no sound, nor when --appid says what to share non-Steam games as,
     // nor once Steam made no group for that ID this session: see GroupTick.)
+    // Not under gamescope (Steam Deck Game Mode) either: Steam captures the
+    // screen through gamescope there, which in a group for that ID showed
+    // guests no picture at all, and records the sound of the game in front
+    // by itself.
     if (gameID.IsShortcut() && !screenShare && !m_nonsteamAppID && !m_shortcutFallback)
     {
-        appID = (AppId_t)gameID.ModID();
+        if (SteamRunsUnderGamescope())
+        {
+            clientvt::Log("[rp] Steam runs under gamescope: the non-Steam game is shared as app %u\n",
+                          (unsigned)m_nonsteamAppID);
+        }
+        else
+        {
+            appID = (AppId_t)gameID.ModID();
+        }
     }
 #endif
     m_sessionGame = gameID.ToUint64();

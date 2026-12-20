@@ -5,6 +5,12 @@
 #include <wx/msw/wrapwin.h>
 #include <tlhelp32.h>
 #endif
+#ifdef __linux__
+#include <cstdio>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #include <cwchar>
 #include <map>
 #include <string>
@@ -284,5 +290,73 @@ std::string DescribeWindowInFront()
     return name + " (pid " + std::to_string((unsigned long)pid) + ", Steam overlay " + (overlay ? "1" : "0") + ")";
 #else
     return std::string();
+#endif
+}
+
+bool SteamRunsUnderGamescope()
+{
+#ifdef __linux__
+    static const char kVar[] = "GAMESCOPE_WAYLAND_DISPLAY=";
+    const size_t varLength = sizeof(kVar) - 1;
+    DIR* proc = opendir("/proc");
+    if (!proc)
+    {
+        return false;
+    }
+    const uid_t uid = getuid();
+    bool found = false;
+    while (!found)
+    {
+        const struct dirent* entry = readdir(proc);
+        if (!entry)
+        {
+            break;
+        }
+        if (entry->d_name[0] < '0' || entry->d_name[0] > '9')
+        {
+            continue;
+        }
+        const std::string dir = std::string("/proc/") + entry->d_name;
+        struct stat info;
+        if (stat(dir.c_str(), &info) != 0 || info.st_uid != uid)
+        {
+            continue;
+        }
+        char comm[32] = {0};
+        std::FILE* f = std::fopen((dir + "/comm").c_str(), "r");
+        if (!f)
+        {
+            continue;
+        }
+        const bool steam = std::fgets(comm, sizeof(comm), f) && std::string(comm) == "steam\n";
+        std::fclose(f);
+        if (!steam || !(f = std::fopen((dir + "/environ").c_str(), "rb")))
+        {
+            continue;
+        }
+        // NUL-separated NAME=value entries.
+        std::string vars;
+        char buffer[4096];
+        size_t got;
+        while ((got = std::fread(buffer, 1, sizeof(buffer), f)) > 0)
+        {
+            vars.append(buffer, got);
+        }
+        std::fclose(f);
+        for (size_t at = 0; at < vars.size() && !found;)
+        {
+            size_t end = vars.find('\0', at);
+            if (end == std::string::npos)
+            {
+                end = vars.size();
+            }
+            found = end > at + varLength && vars.compare(at, varLength, kVar) == 0;
+            at = end + 1;
+        }
+    }
+    closedir(proc);
+    return found;
+#else
+    return false;
 #endif
 }

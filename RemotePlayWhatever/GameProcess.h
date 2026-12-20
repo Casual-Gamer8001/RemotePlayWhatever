@@ -40,4 +40,10 @@ bool BringGameWindowToFront();
 // list, so it's for an occasional check, not every tick.
 std::string DescribeWindowInFront();
 
+// Linux: whether the Steam client runs under gamescope (Steam Deck Game Mode,
+// and the gaming sessions of SteamOS-like systems): its environment then has
+// GAMESCOPE_WAYLAND_DISPLAY. Reads the environment of this user's processes
+// named "steam", so it's for an invite, not every tick. False elsewhere.
+bool SteamRunsUnderGamescope();
+
 #endif // GAMEPROCESS_H
