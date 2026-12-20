@@ -235,7 +235,9 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
 
     PendingInvite pi;
     pi.invitee = invitee;
-    pi.appID = appID;
+    // One queued while a group is being made goes into that group, so it's
+    // for that group's app.
+    pi.appID = m_groupState == GroupWaiting ? m_groupAppID : appID;
     pi.asLink = desktop && invitee.GetAccountID() != 0;
     m_pending.push_back(pi);
 

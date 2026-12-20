@@ -328,8 +328,9 @@ bool SteamRunsUnderGamescope()
         {
             continue;
         }
-        const bool steam = std::fgets(comm, sizeof(comm), f) && std::string(comm) == "steam\n";
+        const size_t commLength = std::fread(comm, 1, sizeof(comm), f);
         std::fclose(f);
+        const bool steam = std::string(comm, commLength) == "steam\n";
         if (!steam || !(f = std::fopen((dir + "/environ").c_str(), "rb")))
         {
             continue;
