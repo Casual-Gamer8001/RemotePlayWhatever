@@ -56,6 +56,7 @@ RemotePlayInviteHandler::RemotePlayInviteHandler() :
     m_groupAppID(0),
     m_groupForNoGame(false),
     m_shortcutGame(false),
+    m_shortcutFallback(false),
     m_groupTicks(0),
     m_autoFallback(false),
     m_groupFallbacks(0),
@@ -143,6 +144,12 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
     const bool screenShare = ScreenShare::IsOurs(gameID);
     const bool desktop = !steamGame;
     AppId_t appID = desktop ? m_nonsteamAppID : gameID.AppID();
+
+    // Leftovers from a session for a game that has since closed or changed.
+    if (m_sessionGame && m_sessionGame != gameID.ToUint64())
+    {
+        EndSession();
+    }
 #ifdef __linux__
     // On Linux, Steam sends guests a game's sound only in a session for that
     // game: shared as "no game", the whole screen came without any (fork issue
@@ -150,18 +157,13 @@ void RemotePlayInviteHandler::SendInvite(CSteamID invitee)
     // and in a group for that ID Steam treats it as the game: while it's in
     // front guests see just the game and hear it, and the rest of the time
     // the whole screen, as on Windows. (Not Share my screen's stand-in, which
-    // makes no sound, nor when --appid says what to share non-Steam games as.)
-    if (gameID.IsShortcut() && !screenShare && !m_nonsteamAppID)
+    // makes no sound, nor when --appid says what to share non-Steam games as,
+    // nor once Steam made no group for that ID this session: see GroupTick.)
+    if (gameID.IsShortcut() && !screenShare && !m_nonsteamAppID && !m_shortcutFallback)
     {
         appID = (AppId_t)gameID.ModID();
     }
 #endif
-
-    // Leftovers from a session for a game that has since closed or changed.
-    if (m_sessionGame && m_sessionGame != gameID.ToUint64())
-    {
-        EndSession();
-    }
     m_sessionGame = gameID.ToUint64();
     m_sessionGameGoneTicks = 0;
     // A non-Steam game Steam started (from the library, or with Play a
@@ -326,6 +328,27 @@ void RemotePlayInviteHandler::GroupTick()
                 bool created = rcm->BCreateRemotePlayGroup(m_groupAppID);
                 clientvt::Log("[rp] BCreateRemotePlayGroup(app %u) -> %d\n", (unsigned)m_groupAppID, (int)created);
             }
+#ifdef __linux__
+            // No group for a non-Steam game's own ID (see SendInvite; Steam
+            // made it at once in every test): share the game as before, as the
+            // app non-Steam games are shared as, where guests see the screen
+            // but don't hear the game.
+            if (m_groupTicks == 15 && m_shortcutGame && m_groupAppID != m_nonsteamAppID)
+            {
+                clientvt::Log("[rp] no group for the non-Steam game's own ID %u; sharing it as app %u instead\n",
+                              (unsigned)m_groupAppID, (unsigned)m_nonsteamAppID);
+                // For the rest of the session, invites included.
+                m_shortcutFallback = true;
+                m_groupAppID = m_nonsteamAppID;
+                for (size_t i = 0; i < m_pending.size(); ++i)
+                {
+                    m_pending[i].appID = m_nonsteamAppID;
+                }
+                m_groupTicks = 0;
+                bool created = rcm->BCreateRemotePlayGroup(m_groupAppID);
+                clientvt::Log("[rp] BCreateRemotePlayGroup(app %u) -> %d\n", (unsigned)m_groupAppID, (int)created);
+            }
+#endif
             // Still no group for the game: have the group for no game made, so
             // that if the host sends anyway, the invite goes into a real group.
             if (m_groupAppID && (m_groupTicks == 15 || m_groupTicks == 25))
@@ -486,6 +509,7 @@ void RemotePlayInviteHandler::ResetSession()
     m_groupState = GroupNone;
     m_groupForNoGame = false;
     m_shortcutGame = false;
+    m_shortcutFallback = false;
     m_pending.clear();
     m_invited.clear();
     m_guests.clear();
@@ -1314,7 +1338,7 @@ void RemotePlayInviteHandler::OnRemotePlayInviteResult(RemotePlayInviteResult_t*
                 }
             }
         }
-        ShowSteamPanel(GClientContext()->RemoteClientManager(), m_groupAppID);
+        ShowSteamPanel(GClientContext()->RemoteClientManager(), GetRunningGameID().AppID());
     }
     else
     {

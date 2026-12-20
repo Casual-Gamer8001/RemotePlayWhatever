@@ -214,6 +214,9 @@ private:
     // The session's game is a non-Steam game Steam started (from the library
     // or with Play a program), not Share my screen's stand-in (see LiveGroup).
     bool m_shortcutGame;
+    // Linux: Steam made no group for that game's own ID, so the rest of the
+    // session shares it as the app non-Steam games are shared as (GroupTick).
+    bool m_shortcutFallback;
     int m_groupTicks;
     bool m_autoFallback;
     uint32 m_groupFallbacks;
