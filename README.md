@@ -106,7 +106,7 @@ For a Steam game, guests only ever see the game's window. For a **non-Steam game
 - A menu bar: **File**, **Session**, **Options** and **Help**.
 - Two columns when the window is wide, sharp text on high-DPI screens, and the window opens where you left it.
 - Only one copy runs at a time: opening it again brings the open window back.
-- A tray icon (on macOS, in the menu bar at the top of the screen). Minimizing hides the window there, its menu has the session buttons and options, and a green dot means a session is on. On Windows, **Start with Windows** opens the app in the tray when you sign in; it waits for Steam to start.
+- A tray icon (on macOS, in the menu bar at the top of the screen). Minimizing hides the window there, its menu has the session buttons and options, and a green dot means a session is on. On Windows, **Start with Windows** opens the app in the tray when you sign in; it waits for Steam to start. On Linux, the icon shows in KDE Plasma's tray and the other trays that show app indicators (GNOME shows them with the AppIndicator extension); where no tray can bring the window back, minimizing leaves it in the taskbar.
 
 **Steam Deck**
 - A [Decky Loader](https://decky.xyz) plugin for Game Mode: the game you're playing, guest links with QR codes, friend invites, guest controls and **End session**, all in the Quick Access Menu. It runs the app in the background (`--serve`), so it's never a second game and Game Mode doesn't freeze when it stops.

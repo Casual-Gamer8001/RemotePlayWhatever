@@ -4,6 +4,7 @@
 #include <wx/taskbar.h>
 #include <wx/time.h>
 #include <wx/utils.h>
+#include <wx/weakref.h>
 #include "Updater.h"
 #include "UpdateNeededDialog.h"
 #include "RemoteApp.h"
@@ -17,6 +18,9 @@
 #ifdef __WXMSW__
 #include <cwchar>
 #include <wx/msw/wrapwin.h>
+#endif
+#ifdef __WXGTK__
+#include "DesktopBus.h"
 #endif
 
 static const wxCmdLineEntryDesc cmdLineDesc[] =
@@ -117,6 +121,9 @@ bool RemoteApp::OnInit()
                 ::AllowSetForegroundWindow(pid);
                 activated = ::PostMessageW(other, ::RegisterWindowMessageW(L"RemotePlayWhatever-Show"), 0, 0) != FALSE;
             }
+#elif defined(__WXGTK__)
+            // Over D-Bus (DesktopBus::ListenForShow in the running copy).
+            activated = DesktopBus::ShowRunningCopy();
 #endif
             if (!activated)
             {
@@ -253,10 +260,11 @@ int RemoteApp::OnRun()
         }
 
         // Icon next to the clock; minimizing the main window hides it there.
-        const bool tray = wxTaskBarIcon::IsAvailable();
-        if (tray)
+        RpwTrayIcon* tray = nullptr;
+        if (RpwTrayIcon::Available())
         {
-            m_friendsList->SetTray(new RpwTrayIcon(m_friendsList, m_controlFrame, m_inviteHandler));
+            tray = new RpwTrayIcon(m_friendsList, m_controlFrame, m_inviteHandler);
+            m_friendsList->SetTray(tray);
         }
         // Title bars, scroll bars and tooltips too, now that the windows exist.
         ApplySavedTheme();
@@ -264,7 +272,39 @@ int RemoteApp::OnRun()
         // AppUpdater::RollBackFailedUpdate).
         AppUpdater::MarkStartedOK();
         // Started with Windows: stay in the tray until the host needs it.
-        m_friendsList->Show(!(m_startMinimized && tray));
+        const bool startHidden = m_startMinimized && tray && tray->CanHideWindow();
+        m_friendsList->Show(!startHidden);
+#ifdef __WXGTK__
+        // No tray to hide in yet (one that shows the StatusNotifierItem
+        // answers once the main loop runs): minimized in the taskbar instead,
+        // once the window is up (on Wayland, minimizing a window not shown yet
+        // does nothing).
+        if (m_startMinimized && !startHidden)
+        {
+            wxWeakRef<FriendsListFrame> shown(m_friendsList);
+            CallAfter([shown]()
+            {
+                if (shown && shown->IsShown())
+                {
+                    shown->Iconize(true);
+                }
+            });
+        }
+#endif
+#ifdef __WXGTK__
+        // Opening the app again brings this window back, as on Windows.
+        wxWeakRef<FriendsListFrame> frame(m_friendsList);
+        DesktopBus::ListenForShow([frame]()
+        {
+            wxTheApp->CallAfter([frame]()
+            {
+                if (frame)
+                {
+                    frame->ShowFromTray();
+                }
+            });
+        });
+#endif
 
         const long rolledBackFrom = AppUpdater::TakeRolledBackFrom();
         if (rolledBackFrom > 0)
@@ -342,6 +382,9 @@ int RemoteApp::OnExit()
     {
         ScreenShare::Stop(true);
         ProgramLauncher::Shutdown();
+#ifdef __WXGTK__
+        DesktopBus::StopListening();
+#endif
     }
 
     if(m_inviteHandler)

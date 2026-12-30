@@ -1,6 +1,8 @@
 #include <wx/config.h>
 #include <wx/image.h>
 #include <wx/menu.h>
+#include <wx/utils.h>
+#include <wx/weakref.h>
 #include "Updater.h"
 #include "TrayIcon.h"
 #include "FriendsListFrame.h"
@@ -8,6 +10,9 @@
 #include "RemotePlayInviteHandler.h"
 #include "UiHelpers.h"
 #include "UiWidgets.h"
+#ifdef __WXGTK__
+#include "DesktopBus.h"
+#endif
 
 enum
 {
@@ -53,14 +58,149 @@ static wxBitmapBundle SharingIcon()
     return bitmaps.empty() ? wxBitmapBundle() : wxBitmapBundle::FromBitmaps(bitmaps);
 }
 
+#ifdef __WXGTK__
+// The icon in the sizes trays use, as ARGB32 pixels.
+static std::vector<DesktopBus::Pixmap> TrayPixmaps(const wxBitmapBundle& icon)
+{
+    std::vector<DesktopBus::Pixmap> pixmaps;
+    const int sizes[] = { 16, 22, 24, 32, 48, 64 };
+    for (size_t s = 0; s < sizeof(sizes) / sizeof(sizes[0]); ++s)
+    {
+        const int size = sizes[s];
+        wxImage image = icon.GetBitmap(wxSize(size, size)).ConvertToImage();
+        if (!image.IsOk())
+        {
+            continue;
+        }
+        if (image.GetWidth() != size || image.GetHeight() != size)
+        {
+            image.Rescale(size, size, wxIMAGE_QUALITY_HIGH);
+        }
+        if (!image.HasAlpha())
+        {
+            image.InitAlpha();
+        }
+        const unsigned char* rgb = image.GetData();
+        const unsigned char* alpha = image.GetAlpha();
+        DesktopBus::Pixmap pixmap;
+        pixmap.width = size;
+        pixmap.height = size;
+        pixmap.argb.resize((size_t)size * size * 4);
+        for (int i = 0; i < size * size; ++i)
+        {
+            pixmap.argb[i * 4] = alpha ? alpha[i] : 255;
+            pixmap.argb[i * 4 + 1] = rgb[i * 3];
+            pixmap.argb[i * 4 + 2] = rgb[i * 3 + 1];
+            pixmap.argb[i * 4 + 3] = rgb[i * 3 + 2];
+        }
+        pixmaps.push_back(pixmap);
+    }
+    return pixmaps;
+}
+
+// The tray menu as the tray reads it.
+static std::vector<DesktopBus::MenuItem> TrayMenuItems(const wxMenu* menu)
+{
+    std::vector<DesktopBus::MenuItem> items;
+    for (wxMenuItemList::compatibility_iterator node = menu->GetMenuItems().GetFirst(); node; node = node->GetNext())
+    {
+        const wxMenuItem* source = node->GetData();
+        DesktopBus::MenuItem item;
+        item.separator = source->IsSeparator();
+        if (!item.separator)
+        {
+            item.command = source->GetId();
+            item.label = std::string(source->GetItemLabelText().utf8_str().data());
+            item.enabled = source->IsEnabled();
+            item.toggle = source->IsCheck() ? 1 : source->IsRadio() ? 2 : 0;
+            item.checked = item.toggle != 0 && source->IsChecked();
+            if (source->IsSubMenu())
+            {
+                item.children = TrayMenuItems(source->GetSubMenu());
+            }
+        }
+        items.push_back(item);
+    }
+    return items;
+}
+#endif
+
+bool RpwTrayIcon::Available()
+{
+#ifdef __WXGTK__
+    // A tray that shows the StatusNotifierItem may also start later.
+    if (DesktopBus::HasSessionBus())
+    {
+        return true;
+    }
+#endif
+    return wxTaskBarIcon::IsAvailable();
+}
+
 RpwTrayIcon::RpwTrayIcon(FriendsListFrame* main, ControlFrame* controls, RemotePlayInviteHandler* handler) :
     m_main(main),
     m_controls(controls),
     m_handler(handler),
     m_icon(wxBitmapBundle::FromIconBundle(AppIcons())),
     m_tip("Remote Play Whatever"),
-    m_sharing(false)
+    m_sharing(false),
+    m_shutDown(false)
 {
+#ifdef __WXGTK__
+    // KDE Plasma's tray and the other app indicator trays get the icon as a
+    // StatusNotifierItem, now or whenever one starts. GTK's own icon reaches
+    // Plasma only through a bridge that loses clicks on Wayland, so it's only
+    // for an older tray that can't show the other kind. The tray calls in from
+    // D-Bus callbacks, so its clicks are handled once those return.
+    m_gtkIcon = true;
+    if (DesktopBus::HasSessionBus())
+    {
+        DesktopBus::TrayIcon::Handlers handlers;
+        handlers.activate = [this]()
+        {
+            CallAfter([this]() { if (!m_shutDown) m_main->ShowFromTray(); });
+        };
+        handlers.menu = [this]()
+        {
+            std::unique_ptr<wxMenu> menu(CreatePopupMenu());
+            return menu ? TrayMenuItems(menu.get()) : std::vector<DesktopBus::MenuItem>();
+        };
+        handlers.command = [this](int id)
+        {
+            CallAfter([this, id]()
+            {
+                if (m_shutDown)
+                {
+                    return;
+                }
+                // A question is open (End session's, say) and gets answered
+                // first: quitting or asking something else under it would pull
+                // the app out from under it, so the window only comes up.
+                if (DesktopBus::InNestedLoop())
+                {
+                    m_main->ShowFromTray();
+                    return;
+                }
+                wxWeakRef<RpwTrayIcon> self(this);
+                wxCommandEvent event(wxEVT_MENU, id);
+                event.SetEventObject(this);
+                ProcessEvent(event);
+                // A ticked item changed, say (unless that was Quit).
+                if (self && !self->m_shutDown)
+                {
+                    self->RefreshMenu();
+                }
+            });
+        };
+        handlers.usableChanged = [this]()
+        {
+            CallAfter([this]() { OnNativeTrayChanged(); });
+        };
+        m_native.reset(new DesktopBus::TrayIcon(handlers));
+        m_native->SetToolTip("Remote Play Whatever", "");
+        m_gtkIcon = !DesktopBus::TrayIcon::Available() && wxTaskBarIcon::IsAvailable();
+    }
+#endif
     ShowIcon();
     Bind(wxEVT_TASKBAR_LEFT_UP, &RpwTrayIcon::OnLeftClick, this);
     Bind(wxEVT_MENU, &RpwTrayIcon::OnMenu, this);
@@ -68,6 +208,72 @@ RpwTrayIcon::RpwTrayIcon(FriendsListFrame* main, ControlFrame* controls, RemoteP
     Bind(wxEVT_TASKBAR_BALLOON_CLICK, [this](wxTaskBarIconEvent&) { m_main->ShowFromTray(); });
 #endif
 }
+
+RpwTrayIcon::~RpwTrayIcon()
+{
+}
+
+bool RpwTrayIcon::CanHideWindow() const
+{
+#ifdef __WXGTK__
+    if (m_native && m_native->Usable())
+    {
+        return true;
+    }
+    // GTK's own icon may reach a Wayland desktop only through a bridge that
+    // doesn't pass clicks (KDE Plasma's), so the window stays out of it there.
+    if (!m_gtkIcon || wxGetEnv("WAYLAND_DISPLAY", nullptr))
+    {
+        return false;
+    }
+#endif
+    return IsIconInstalled();
+}
+
+void RpwTrayIcon::RefreshMenu()
+{
+#ifdef __WXGTK__
+    if (m_native && !m_shutDown)
+    {
+        m_native->MenuChanged();
+    }
+#endif
+}
+
+void RpwTrayIcon::Shutdown()
+{
+    m_shutDown = true;
+#ifdef __WXGTK__
+    m_native.reset();
+#endif
+}
+
+#ifdef __WXGTK__
+void RpwTrayIcon::OnNativeTrayChanged()
+{
+    if (m_shutDown)
+    {
+        return;
+    }
+    if (m_native && m_native->Usable())
+    {
+        // A tray that shows the StatusNotifierItem turned up: GTK's own icon
+        // would be a second one.
+        if (m_gtkIcon)
+        {
+            m_gtkIcon = false;
+            RemoveIcon();
+        }
+        return;
+    }
+    // The tray went away (Plasma restarting, say) while the window was hidden
+    // in it: bring the window back rather than leave it out of reach.
+    if (!CanHideWindow() && !m_main->IsShown())
+    {
+        m_main->ShowFromTray();
+    }
+}
+#endif
 
 void RpwTrayIcon::SetStatus(const wxString& status)
 {
@@ -78,7 +284,18 @@ void RpwTrayIcon::SetStatus(const wxString& status)
         tip = tip.Left(117) + "...";
     }
     m_tip = tip;
+#ifdef __WXGTK__
+    if (m_native)
+    {
+        m_native->SetToolTip("Remote Play Whatever", std::string(status.utf8_str().data()));
+    }
+    if (m_gtkIcon)
+    {
+        SetIcon(m_sharing && m_sharingIcon.IsOk() ? m_sharingIcon : m_icon, m_tip);
+    }
+#else
     ShowIcon();
+#endif
 }
 
 void RpwTrayIcon::SetSharing(bool sharing)
@@ -97,7 +314,20 @@ void RpwTrayIcon::SetSharing(bool sharing)
 
 void RpwTrayIcon::ShowIcon()
 {
-    SetIcon(m_sharing && m_sharingIcon.IsOk() ? m_sharingIcon : m_icon, m_tip);
+    const wxBitmapBundle& icon = m_sharing && m_sharingIcon.IsOk() ? m_sharingIcon : m_icon;
+#ifdef __WXGTK__
+    if (m_native)
+    {
+        m_native->SetIcon(TrayPixmaps(icon));
+    }
+    // Not both where the StatusNotifierItem shows: GTK's icon would be a
+    // second one in Plasma's tray (through its bridge).
+    if (!m_gtkIcon)
+    {
+        return;
+    }
+#endif
+    SetIcon(icon, m_tip);
 }
 
 void RpwTrayIcon::ShowHiddenHintOnce()

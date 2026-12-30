@@ -350,7 +350,7 @@ void FriendsListFrame::BuildMenuBar()
     Bind(wxEVT_MENU, [this](wxCommandEvent&)
     {
         // Where the minimize button puts it (OnIconize).
-        if (m_tray && m_tray->IsIconInstalled())
+        if (m_tray && m_tray->CanHideWindow())
         {
             Iconize(true);
         }
@@ -420,6 +420,11 @@ void FriendsListFrame::BuildMenuBar()
 
 void FriendsListFrame::RefreshMenus()
 {
+    // Trays that keep a copy of the tray menu (Linux) get the new one too.
+    if (m_tray)
+    {
+        m_tray->RefreshMenu();
+    }
     wxMenuBar* bar = GetMenuBar();
     if (!bar)
     {
@@ -455,7 +460,7 @@ void FriendsListFrame::RefreshMenus()
     // Play a program: like Share my screen, with no game and no session.
     bar->Enable(idMenuPlayProgram, !session && !GetRunningGameID().IsValid() && !ScreenShare::Starting() &&
                                    !ProgramLauncher::Starting() && ProgramLauncher::Available());
-    bar->Enable(idMenuHideToTray, m_tray && m_tray->IsIconInstalled());
+    bar->Enable(idMenuHideToTray, m_tray && m_tray->CanHideWindow());
 
     const ThemeChoice theme = LoadThemeChoice();
     bar->Check(theme == ThemeLight ? idMenuThemeLight : theme == ThemeDark ? idMenuThemeDark : idMenuThemeAuto, true);
@@ -1335,6 +1340,7 @@ void FriendsListFrame::OnClose(wxCloseEvent& event)
     }
     if (m_tray)
     {
+        m_tray->Shutdown();
         m_tray->RemoveIcon();
         m_tray->Destroy();
         m_tray = nullptr;
@@ -1344,8 +1350,9 @@ void FriendsListFrame::OnClose(wxCloseEvent& event)
 
 void FriendsListFrame::OnIconize(wxIconizeEvent& event)
 {
-    // With a tray icon, minimizing tucks the window away next to the clock.
-    if (event.IsIconized() && m_tray && m_tray->IsIconInstalled())
+    // With a tray icon that brings it back, minimizing tucks the window away
+    // next to the clock.
+    if (event.IsIconized() && m_tray && m_tray->CanHideWindow())
     {
         Hide();
         m_tray->ShowHiddenHintOnce();
@@ -1355,6 +1362,15 @@ void FriendsListFrame::OnIconize(wxIconizeEvent& event)
 
 void FriendsListFrame::ShowFromTray()
 {
+#ifdef __WXGTK__
+    // GTK remembers that a window was minimized when it was hidden and
+    // minimizes it again when it's shown, which OnIconize answers by hiding
+    // it again; un-minimizing it while it's hidden makes GTK forget.
+    if (!IsShown())
+    {
+        Iconize(false);
+    }
+#endif
     // Show first, then restore: restoring a hidden window only updates wx's
     // idea of its state and leaves it minimized once it's shown.
     if (!IsShown())
@@ -1697,7 +1713,7 @@ void FriendsListFrame::UpdateStatus()
     // only when a menu is opened. Share my screen and Play a program also
     // depend on whether a game is running.
     const wxString menuState = wxString::Format("%d%d%d%d%d%d%d%d", session, hasLink, creating,
-                                                m_tray && m_tray->IsIconInstalled(), ourScreen, screenStarting,
+                                                m_tray && m_tray->CanHideWindow(), ourScreen, screenStarting,
                                                 programStarting, game.IsValid());
     if (menuState != m_menuState)
     {

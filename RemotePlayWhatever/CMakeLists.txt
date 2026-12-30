@@ -141,6 +141,8 @@ set(APPSRCs "RemotePlayWhatever.cpp"
             "ProgramDialog.cpp"
             "ServeMode.h"
             "ServeMode.cpp"
+            "DesktopBus.h"
+            "DesktopBus.cpp"
 )
 
 
@@ -195,6 +197,12 @@ if(${SYSTEM_OS} STREQUAL "Win")
 endif()
 if(${SYSTEM_OS} STREQUAL "Linux")
     target_link_libraries(RemotePlayWhatever ${CMAKE_DL_LIBS})
+    # The tray icon and opening the app again talk to the desktop over D-Bus
+    # with GIO (DesktopBus.cpp), which GTK uses too.
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(GIO REQUIRED gio-2.0)
+    target_include_directories(RemotePlayWhatever PRIVATE ${GIO_INCLUDE_DIRS})
+    target_link_libraries(RemotePlayWhatever ${GIO_LIBRARIES})
     set_target_properties(RemotePlayWhatever PROPERTIES OUTPUT_NAME "remoteplaywhatever")
     install(TARGETS RemotePlayWhatever DESTINATION "bin")
     # Menu entry and icon (also what the AppImage is made from).
