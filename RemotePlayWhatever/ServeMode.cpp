@@ -93,10 +93,13 @@ namespace
         Emit(line + ",\"error\":" + Json(error) + ",\"message\":" + Json(message) + "}");
     }
 
+    // Empty while Steam doesn't know it: it answers "[unknown]" at first for a
+    // guest who isn't a friend.
     std::string PersonaName(uint64 steamID)
     {
-        const char* name = GClientContext()->SteamFriends()->GetFriendPersonaName(CSteamID((uint64)steamID));
-        return name ? name : "";
+        const char* persona = GClientContext()->SteamFriends()->GetFriendPersonaName(CSteamID((uint64)steamID));
+        const std::string name = persona ? persona : "";
+        return name == "[unknown]" ? std::string() : name;
     }
 
     std::string GuestName(const ConnectedGuest& g)

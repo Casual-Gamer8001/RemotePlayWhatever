@@ -1031,7 +1031,7 @@ void RemotePlayInviteHandler::GiveBackControl()
 
 uint64 RemotePlayInviteHandler::GuestKey(const RemotePlayPlayer_t& player)
 {
-    if (player.m_playerID.GetAccountID() != 0)
+    if (player.m_unGuestID == 0 && player.m_playerID.GetAccountID() != 0)
     {
         return player.m_playerID.ConvertToUint64();
     }
@@ -1157,7 +1157,16 @@ void RemotePlayInviteHandler::SyncConnectedGuests(bool now)
         std::map<uint32, RemotePlayPlayer_t>::const_iterator known = m_sessionPlayers.find(id);
         if (known != m_sessionPlayers.end())
         {
-            const RemotePlayPlayer_t player = known->second;
+            RemotePlayPlayer_t player = known->second;
+            // Steam makes a guest link's stream for a placeholder account.
+            // Someone signed in to Steam takes it over under their own
+            // SteamID, which Steam then looks their input settings up by: set
+            // for the placeholder, they never reached them, and the guest was
+            // left without a keyboard and mouse (fork issue #7).
+            if (player.m_playerID.GetAccountID() == 0 && who.GetAccountID() != 0)
+            {
+                player.m_playerID = who;
+            }
             AddGuest(player, id);
             continue;
         }

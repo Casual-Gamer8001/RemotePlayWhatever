@@ -25,9 +25,9 @@ struct SteamRemotePlaySessionDisconnected_t
 };
 
 // A guest that has connected to our Remote Play Together session. We remember
-// the exact RemotePlayPlayer_t Steam handed us for their stream (correct
-// SteamID, guest id and group id) plus the per-peripheral control state the
-// host wants.
+// the RemotePlayPlayer_t Steam knows them by (their SteamID, or a placeholder
+// with account 0 for someone without a Steam account; guest id and group id)
+// plus the per-peripheral control state the host wants.
 struct ConnectedGuest
 {
     RemotePlayPlayer_t player;
@@ -159,10 +159,10 @@ public:
     void TakeAllControl();
     void GiveBackControl();
 
-    // Guests with a Steam account are identified by their SteamID. Guests who
-    // came in with a guest link have no account (a placeholder SteamID of
-    // account 0), so they're identified by their guest slot instead (a value
-    // that can never be a real SteamID).
+    // Friends who accepted an invite are identified by their SteamID. Guests
+    // who came in with a guest link are identified by the guest slot it gave
+    // them (a value that can never be a real SteamID), signed in to Steam or
+    // not: one account can be here from two devices, with a link each.
     static uint64 GuestKey(const RemotePlayPlayer_t& player);
     // Bumped whenever the roster or anyone's control changes, so the UI can
     // tell when to rebuild itself.

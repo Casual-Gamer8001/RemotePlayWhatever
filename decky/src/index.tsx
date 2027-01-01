@@ -34,7 +34,7 @@ interface Game {
 
 interface Guest {
   key: string;
-  steamid: string; // "0": joined through a guest link
+  steamid: string; // "0": no Steam account (joined through a guest link)
   name: string;
   keyboard: boolean;
   mouse: boolean;
